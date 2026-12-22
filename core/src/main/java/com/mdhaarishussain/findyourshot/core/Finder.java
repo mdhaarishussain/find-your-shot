@@ -49,14 +49,17 @@ public final class Finder {
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < n; i++) order.add(i);
         Collections.sort(order, (a, c) -> Double.compare(v[c], v[a]));
-        List<Idea> ideas = new ArrayList<>(); List<Box> kept = new ArrayList<>();
+        List<Integer> kept = new ArrayList<>();
         for (int i : order) {
-            Box f = fr.boxes.get(i); boolean fresh = true;
-            for (Box k : kept) if (f.iou(k) > .45) { fresh = false; break; }
-            if (!fresh) continue;
-            kept.add(f); String[] t = Tips.offline(f, rules, things, w, h, n); ideas.add(new Idea(f.scaled(ux, uy), t[0], t[1]));
-            if (ideas.size() == 4) break;
+            boolean fresh = true;
+            for (int k : kept) if (fr.boxes.get(i).iou(fr.boxes.get(k)) > .45) { fresh = false; break; }
+            if (fresh) kept.add(i);
+            if (kept.size() == 4) break;
         }
+        // The subject has been shown by then, so the further ideas lean more on what people rated highly.
+        if (kept.size() > 2) kept.subList(1, kept.size()).sort((x, y) -> Double.compare(v[y] + crops[y], v[x] + crops[x]));
+        List<Idea> ideas = new ArrayList<>();
+        for (int i : kept) { Box f = fr.boxes.get(i); String[] t = Tips.offline(f, rules, things, w, h, n); ideas.add(new Idea(f.scaled(ux, uy), t[0], t[1])); }
         return new Result(ideas, things, rating, n);
     }
 
