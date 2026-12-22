@@ -27,6 +27,7 @@ final class Tips {
 
     private static String name(Rules r) {
         String n = r.subject.name.replace('_', ' ');
+        if (n.equals("tv")) n = "TV";
         if (r.inGroup < 2) return n;
         switch (n) {
             case "person": return "people";

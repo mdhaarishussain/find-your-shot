@@ -38,6 +38,13 @@ object Pictures {
         }
     }
 
+    /** The same from a live picture that is upright already. */
+    fun cut(live: Bitmap, part: Box, quarter: Int): Bitmap {
+        val x = (part.x0 * live.width).toInt().coerceIn(0, live.width - 2); val y = (part.y0 * live.height).toInt().coerceIn(0, live.height - 2)
+        val b = Bitmap.createBitmap(live, x, y, (part.w() * live.width).toInt().coerceIn(1, live.width - x), (part.h() * live.height).toInt().coerceIn(1, live.height - y))
+        return turned(b, (-quarter * 90).mod(360))
+    }
+
     fun turned(b: Bitmap, degrees: Int): Bitmap = if (degrees == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
 
     fun save(context: Context, b: Bitmap): Uri = write(context) { b.compress(Bitmap.CompressFormat.JPEG, 95, it) }

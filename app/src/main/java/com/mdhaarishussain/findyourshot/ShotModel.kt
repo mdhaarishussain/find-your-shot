@@ -37,6 +37,7 @@ import java.io.File
 import java.util.concurrent.Executor
 import kotlin.math.abs
 import kotlin.math.atan
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 import kotlin.math.tan
 
@@ -149,14 +150,14 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
     fun frame(image: ImageProxy) {
         val now = SystemClock.elapsedRealtime(); val gap = now - lastFrameAt; lastFrameAt = now
         if (gap in 1..999) framesPerSecond = framesPerSecond * .9f + 1000f / gap * .1f
+        if (spareNext) { spareNext = false; spare = runCatching { upright(image) }.getOrNull() }
         if (!scanNext && tracker == null) return
         val p = image.planes[0]; val c = image.cropRect; val b = p.buffer; b.rewind(); val bytes = ByteArray(b.remaining()); b.get(bytes)
         val turn = image.imageInfo.rotationDegrees
         val grey = Upright.small(bytes, p.rowStride, p.pixelStride, c.left, c.top, c.width(), c.height(), turn, W, H)
         if (scanNext) {
             scanNext = false; val r = rig ?: return
-            val whole = image.toBitmap(); val part = if (c.width() < whole.width || c.height() < whole.height) Bitmap.createBitmap(whole, c.left, c.top, c.width(), c.height()) else whole
-            val scan = Pictures.turned(part, turn)
+            val scan = upright(image)
             tracker = Tracker(grey, W, H, Math.toDegrees(2 * atan(tan(Math.toRadians(r.view) / 2) / max(.3f, scanZoom))))
             viewModelScope.launch { if (stage !is Stage.Looking) { tracker = null; return@launch }; job?.cancel(); job = launch { scanned(scan) } }
             return
@@ -203,6 +204,18 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
         if (had && opened == null) rig?.zoomTo(zoomBefore)
     }
 
+    /** Goes up when the camera has to be started again. */
+    var restarts by mutableStateOf(0); private set
+    private val shots = AtomicInteger()
+    /** Set while the next live picture is wanted as a spare for the photo being taken. */
+    @Volatile private var spareNext = false
+    @Volatile private var spare: Bitmap? = null
+
+    private fun upright(image: ImageProxy): Bitmap {
+        val c = image.cropRect; val whole = image.toBitmap()
+        return Pictures.turned(if (c.width() < whole.width || c.height() < whole.height) Bitmap.createBitmap(whole, c.left, c.top, c.width(), c.height()) else whole, image.imageInfo.rotationDegrees)
+    }
+
     fun take(executor: Executor) {
         val r = rig ?: return
         if (busy) return
@@ -211,15 +224,25 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
         // The photo is taken at the zoom last asked for, which can be a little ahead of the picture that the frame was drawn on.
         val t = tracker; val k = if (framed && t != null) r.zoom / (scanZoom * t.zoom()) else 1.0
         val part = if (framed) l!!.part.let { Box(.5 + (it.x0 - .5) * k, .5 + (it.y0 - .5) * k, .5 + (it.x1 - .5) * k, .5 + (it.y1 - .5) * k) } else Box(0.0, 0.0, 1.0, 1.0); val quarter = if (framed) l!!.quarter else 0
-        busy = true
+        val mine = shots.incrementAndGet(); busy = true; spare = null; spareNext = true
+        // A camera can lose a photo without a word. Then the live picture from the same moment is kept, and the camera is started again.
+        viewModelScope.launch {
+            delay(7000); if (!shots.compareAndSet(mine, mine + 1)) return@launch
+            Log.w(TAG, "no photo came"); val live = spare; spare = null; spareNext = false; restarts++
+            if (live == null) { busy = false; message = "The camera didn't give a photo. I've restarted it, so try again."; return@launch }
+            keep { val cut = Pictures.cut(live, part, quarter); if (framed && settings.keepWhole) Pictures.saveWhole(app, Pictures.jpeg(live)); cut }
+            message = "The camera didn't give its full photo, so I kept the smaller live picture."
+        }
         r.capture.takePicture(executor, object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
+                if (!shots.compareAndSet(mine, mine + 1)) { image.close(); return }
+                spare = null; spareNext = false
                 val turn = image.imageInfo.rotationDegrees; val crop = Rect(image.cropRect)
                 val jpeg = image.use { i -> val b = i.planes[0].buffer; b.rewind(); ByteArray(b.remaining()).also { b.get(it) } }
                 keep { val cut = Pictures.cut(jpeg, part, turn, quarter, crop); if (framed && settings.keepWhole) Pictures.saveWhole(app, jpeg); cut }
             }
 
-            override fun onError(e: ImageCaptureException) { Log.e(TAG, "take", e); viewModelScope.launch { busy = false; message = "The camera didn't take that one. Try again." } }
+            override fun onError(e: ImageCaptureException) { Log.e(TAG, "take", e); if (!shots.compareAndSet(mine, mine + 1)) return; spare = null; spareNext = false; viewModelScope.launch { busy = false; message = "The camera didn't take that one. Try again." } }
         })
     }
 

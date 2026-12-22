@@ -98,8 +98,8 @@ private fun Stagey(bar: @Composable RowScope.() -> Unit, picture: @Composable Bo
 fun CameraScreen(m: ShotModel, onSettings: () -> Unit, onPhotos: () -> Unit) {
     val context = LocalContext.current; val owner = LocalLifecycleOwner.current; val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FIT_CENTER } }
     var trouble by remember { mutableStateOf<String?>(null) }; var rig by remember { mutableStateOf<Rig?>(null) }
-    LaunchedEffect(owner) {
-        try { rig = Rig.start(context, owner, view, m::frame).also { m.rig = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { android.util.Log.e(ShotModel.TAG, "camera", e); trouble = e.message ?: e.javaClass.simpleName }
+    LaunchedEffect(owner, m.restarts) {
+        try { m.rig?.stop(); m.rig = null; rig = null; rig = Rig.start(context, owner, view, m::frame).also { m.rig = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { android.util.Log.e(ShotModel.TAG, "camera", e); trouble = e.message ?: e.javaClass.simpleName }
     }
     DisposableEffect(owner) { onDispose { m.rig?.stop(); m.rig = null; if (m.opened == null) m.startOver() } }
     // The camera goes back to no zoom while the app is hidden.
