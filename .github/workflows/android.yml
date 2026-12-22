@@ -1,7 +1,8 @@
 name: Build and try
 
 # Builds the app and runs the core tests, then uses the same file on a phone in the cloud that is set up like a budget Samsung
-# (720 x 1600, 4 GB of memory, Android 13), with a camera that a script can turn. The files are test builds, kept for three days.
+# (720 x 1600, 4 GB of memory, Android 13), with a camera that a script can turn. The files are test builds. They go to a draft
+# release, which only people who can write to this repository can see. Nothing is released to the public here.
 on:
   push:
     branches: ["**"]
@@ -92,3 +93,23 @@ jobs:
           name: what-was-seen
           path: lab-out
           retention-days: 3
+
+  keep:
+    needs: [build, phone]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: got
+      - name: Put both files in the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tar czf what-was-seen.tgz -C got what-was-seen || true
+          gh release view test-build > /dev/null 2>&1 || gh release create test-build --draft --prerelease --title "Test build (draft)" --notes "Built and tried by the workflow. Not a public release."
+          gh release upload test-build got/test-build/find-your-shot-test.apk what-was-seen.tgz --clobber
