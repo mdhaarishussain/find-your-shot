@@ -55,7 +55,15 @@ jobs:
   phone:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 20
+    # Several phones at once, each trying its own part of the app
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: photos, parts: photos settings }
+          - { name: camera, parts: camera }
+          - { name: rough, parts: gone careless }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -86,11 +94,11 @@ jobs:
       - name: Use the app
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
-          bash tools/lab/run.sh find-your-shot-test.apk
+          bash tools/lab/run.sh find-your-shot-test.apk ${{ matrix.parts }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: what-was-seen
+          name: seen-${{ matrix.name }}
           path: lab-out
           retention-days: 3
 
@@ -110,6 +118,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tar czf what-was-seen.tgz -C got what-was-seen || true
+          (cd got && tar czf ../what-was-seen.tgz seen-*) || true
           gh release view test-build > /dev/null 2>&1 || gh release create test-build --draft --prerelease --title "Test build (draft)" --notes "Built and tried by the workflow. Not a public release."
           gh release upload test-build got/test-build/find-your-shot-test.apk what-was-seen.tgz --clobber

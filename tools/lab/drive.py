@@ -40,7 +40,7 @@ def photos():
 def pose(**k):
     p = json.load(open("/tmp/pose.json")); p.update(k); json.dump(p, open("/tmp/pose.json.new", "w")); os.replace("/tmp/pose.json.new", "/tmp/pose.json"); return p
 steer = os.path.exists("/tmp/pose.json")
-def follow(tag, most=60):
+def follow(tag, most=45):
     """Does what the app says until it says that it fits."""
     if not steer: return False
     p = json.load(open("/tmp/pose.json")); seen = []
@@ -54,7 +54,7 @@ def follow(tag, most=60):
         time.sleep(.45)
     open(f"{OUT}/{tag}-said.txt", "w").write("\n".join(seen)); return seen[-1] == "That's it"
 def camera():
-    sh("pm", "grant", PKG, "android.permission.CAMERA"); sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); note(has("Find the shot", 20), "opens on the camera once it is allowed"); time.sleep(5); shot("camera"); note(not has("The camera didn't start", 1), "the camera starts")
+    note(has("Find the shot", 20), "opens on the camera once it is allowed"); time.sleep(5); shot("camera"); note(not has("The camera didn't start", 1), "the camera starts")
     note(has("AI not connected yet", 2), "says plainly that no AI is connected")
     for i in range(2):
         if steer: pose(right=[0, -8][i], down=[0, 2][i]); time.sleep(3)
@@ -79,6 +79,10 @@ def careless():
     d.press("home"); time.sleep(2); sh("am", "start", "-n", f"{PKG}/.MainActivity"); time.sleep(3); note(alive() and has("Find the shot", 5), "comes back after going home"); shot("back-again")
     sh("monkey", "-p", PKG, "--pct-syskeys", "0", "--pct-appswitch", "0", "--throttle", "60", "-s", "7", "1200"); time.sleep(2)
 
-for f in (photos, camera, gone, settings, careless): part(f)
-crash = subprocess.run(["grep", "-c", "FATAL EXCEPTION", f"{OUT}/logcat.txt"], capture_output=True, text=True).stdout.strip(); note(crash == "0", f"no crash in 1,200 careless taps ({crash})")
+which = sys.argv[1:] or ["photos", "camera", "gone", "settings", "careless"]; allowed = False
+for w in which:
+    began = time.time()
+    if w != "photos" and not allowed: sh("pm", "grant", PKG, "android.permission.CAMERA"); allowed = True; restart()
+    part(globals()[w]); print(f"     {w} took {time.time() - began:.0f} s", flush=True)
+crash = subprocess.run(["grep", "-c", "FATAL EXCEPTION", f"{OUT}/logcat.txt"], capture_output=True, text=True).stdout.strip(); note(crash == "0", f"no crash in the whole visit ({crash})")
 subprocess.run(["adb", "pull", "/sdcard/Pictures/Find Your Shot", f"{OUT}/photos"], capture_output=True); open(f"{OUT}/memory.txt", "w").write(sh("dumpsys", "meminfo", PKG)); sys.exit(1 if bad else 0)
