@@ -6,7 +6,8 @@ Releases are made by the **Release** workflow, and only when a maintainer starts
 
 Android installs an update only if it is signed with the same key as the version before. The key is made from one phrase.
 
-1. Make up a phrase of at least 24 characters, or let a password manager make one. Save it there.
+1. Let a password manager make a random phrase of 40 characters or more, and save it there. The way the key is made from it
+   is public, so a phrase someone could guess is not safe, however long it is.
 2. In the repository, open **Settings**, then **Secrets and variables**, then **Actions**, and tap **New repository secret**.
 3. Name it `SIGNING_PHRASE` and paste the phrase.
 
