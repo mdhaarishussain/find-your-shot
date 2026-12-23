@@ -124,6 +124,8 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
     @Volatile private var guide: Guide? = null
     @Volatile private var scanZoom = 1f
     @Volatile private var jumped = false
+    /** When the scene was last recognised. */
+    private var heldAt = 0L
     /** When the zoom was last asked to move for the pinned frame. */
     @Volatile private var askedAt = 0L
     private var zoomBefore = 1f
@@ -169,7 +171,7 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
         // After a jump back to the scan's zoom, or when lost for a moment, start from the zoom the camera was told to use.
         if (jumped || t.misses() % 8 == 7) rig?.let { t.zoomIs(it.zoom / scanZoom.toDouble()) }
         jumped = false; val start = System.nanoTime(); val ok = t.next(grey); trackMs = trackMs * .9f + (System.nanoTime() - start) / 1e6f * .1f
-        missing = !ok; if (t.misses() > 60) lost = true else if (ok) lost = false
+        missing = !ok; if (ok) { heldAt = now; lost = false } else if (t.misses() > 5 && now - heldAt > 2500) lost = true
         val g = guide ?: return
         if (!ok) return
         val r = rig ?: return
