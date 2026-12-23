@@ -45,7 +45,7 @@ It needs Android 10 or later.
 | **Cost** | Free | The AI service charges your key, or uses its free tier |
 | **How good** | Decent | Much better in my tests |
 
-**On the phone**, small models and a set of composition rules compare about 1,700 possible frames. The rules look for one clear subject, a good place for it, and nothing cut in half.
+**On the phone**, three small models and a set of composition rules compare about 1,700 possible frames. The rules look for one clear subject, a good place for it, and nothing cut in half.
 
 **With an AI**, you add your own key in Settings. The app then asks Claude or Gemini where the photo is, and follows the answer.
 
@@ -60,7 +60,7 @@ There are no ads, no tracking and no sign-in.
 ## What it can't do yet
 
 - **It is new.** So far it has run on five virtual phones, with Android 13 and 15, and on no real one. If it misbehaves on yours, please [open an issue](https://github.com/mdhaarishussain/find-your-shot/issues).
-- **The phone's own picks are hit and miss.** The comparisons behind "decent" and "much better" were judged by AI, not by people.
+- **The phone's own picks are hit and miss.** In my tests, judges would have kept about 7 in 10 of them (62 scenes) and all of the AI's (20 other scenes). Those judges were AI too, not people.
 - **It only turns and zooms with you.** It won't tell you to crouch, step closer or wait for the light.
 - **It works on stills.** There is no video.
 
@@ -86,17 +86,23 @@ If you do write code, small pull requests are welcome. Run `./gradlew :core:test
 
 ## Credits
 
-| Part | From | Licence |
-| --- | --- | --- |
-| Object finder | [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX) by Megvii | Apache 2.0 |
-| Crop ranking | [Grid Anchor based Image Cropping](https://github.com/HuiZeng/Grid-Anchor-based-Image-Cropping-Pytorch) by Hui Zeng and others, version by [lld533](https://github.com/lld533/Grid-Anchor-based-Image-Cropping-Pytorch) | MIT |
-| Photo rating | [NIMA](https://github.com/idealo/image-quality-assessment) by idealo | Apache 2.0 |
-| Running the models | [ONNX Runtime](https://github.com/microsoft/onnxruntime) by Microsoft | MIT |
-| Android libraries | AndroidX, CameraX, Compose | Apache 2.0 |
-| Example photos, and the one at the top | Views from "Spruit Sunrise" and "San Giuseppe Bridge" by [Poly Haven](https://polyhaven.com) | CC0 |
-| Coffee cup | Photo by Rachel Michetti, from [scikit-image](https://scikit-image.org) | CC0 |
+The phone's own picks rest on three small models that other people made and gave away:
 
-The model files are not in this repository. Crop ranking and photo rating learned from photo collections whose photographers weren't asked, so both are being taken out before the first download.
+| Model | Made by | Licence | Learned from |
+| --- | --- | --- | --- |
+| [YOLOX-tiny](https://github.com/Megvii-BaseDetection/YOLOX), finds people, animals and things | Megvii | Apache 2.0 | COCO |
+| [Grid Anchor based Image Cropping](https://github.com/HuiZeng/Grid-Anchor-based-Image-Cropping-Pytorch), ranks the frames | Hui Zeng, Lida Li, Zisheng Cao and Lei Zhang, in the [version by lld533](https://github.com/lld533/Grid-Anchor-based-Image-Cropping-Pytorch) | MIT | GAICD |
+| [NIMA](https://github.com/idealo/image-quality-assessment), rates the scene | idealo | Apache 2.0 | AVA |
+
+COCO, GAICD and AVA are collections of people's photos with terms of their own. None of those photos are in the app or in this repository.
+
+The rest:
+
+- **Running the models:** [ONNX Runtime](https://github.com/microsoft/onnxruntime) by Microsoft, MIT.
+- **Android libraries:** AndroidX, CameraX, Compose and Material 3 by Google, and Kotlin by JetBrains, Apache 2.0.
+- **Pictures on this page and the examples in the app:** views from "Spruit Sunrise" and "San Giuseppe Bridge" by [Poly Haven](https://polyhaven.com), and a coffee cup by Rachel Michetti from [scikit-image](https://scikit-image.org), all CC0.
+
+The full licence texts are in [licences](licences).
 
 ## Licence
 
