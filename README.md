@@ -1,116 +1,160 @@
 <p align="center">
-  <img src="docs/readme/banner.webp" width="860" alt="Find Your Shot. You can tell there's a picture in a scene. This shows you where. A wide, dim meadow at sunrise, with a bright frame around one golden tree.">
+  <img src="docs/assets/readme/banner.png" width="860" alt="Find Your Shot. You can tell there's a picture here. This camera shows you where. A drawn phone stands in a pale landscape and frames a golden tree.">
 </p>
 
 <h1 align="center">Find Your Shot</h1>
 
 <p align="center">
-  <strong>A free, open-source camera for Android that shows you where the photo is.</strong>
+  <strong>The free, open-source camera for Android that shows you where the photo is.</strong>
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-ffc145?style=flat-square&labelColor=1e1f1b" alt="Licence: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/android-10%20and%20later-d3d1c4?style=flat-square&labelColor=1e1f1b" alt="Android 10 and later">
-  <img src="https://img.shields.io/badge/internet-optional-d3d1c4?style=flat-square&labelColor=1e1f1b" alt="Internet is optional">
-  <img src="https://img.shields.io/badge/account-not%20needed-d3d1c4?style=flat-square&labelColor=1e1f1b" alt="No account needed">
+  <a href="https://github.com/mdhaarishussain/find-your-shot/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/mdhaarishussain/find-your-shot/android.yml?branch=main&style=flat-square&label=tests&labelColor=1c2233" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-b5d3f5?style=flat-square&labelColor=1c2233" alt="License: GPL-3.0"></a>
+  <img src="https://img.shields.io/badge/android-10%20and%20later-b4e2cb?style=flat-square&labelColor=1c2233" alt="Android 10 and later">
+  <img src="https://img.shields.io/badge/internet-optional-f5e198?style=flat-square&labelColor=1c2233" alt="Internet is optional">
+  <img src="https://img.shields.io/badge/account-not%20needed-f9c0a4?style=flat-square&labelColor=1c2233" alt="No account needed">
 </p>
 
-You look at a scene and you can tell there's a picture in it, but not quite where. That feeling is why this app exists.
+<p align="center">
+  <a href="https://github.com/mdhaarishussain/find-your-shot/releases"><strong>Releases</strong></a> &nbsp;·&nbsp;
+  <a href="docs/how-it-picks.md"><strong>How it picks</strong></a> &nbsp;·&nbsp;
+  <a href="docs/privacy.md"><strong>Privacy</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/mdhaarishussain/find-your-shot/issues/new/choose"><strong>Report a wrong pick</strong></a>
+</p>
 
-Point your phone at the whole scene and tap once. A frame appears around the best photo in it and stays pinned there while you turn and zoom. When it fits, the phone buzzes and you take it.
+You look at a scene and you can tell there's a picture in it, but not quite where. That
+feeling is why this app exists. Point your phone at the whole scene and tap once. A frame
+appears around the best photo in it and stays pinned there while you turn and zoom. When it
+fits, the phone buzzes and you take it.
 
 <p align="center">
-  <img src="docs/readme/finding.webp" width="300" alt="The app in use. Someone taps Find the shot in front of a misty meadow. A frame appears around a golden tree on the right. The app says Turn right, then A touch up, and the frame moves to the middle until the app says That's it. The photo of the tree is taken and saved.">
+  <a href="#find-it-with-the-camera"><img src="docs/assets/readme/card-camera.webp" width="49%" alt="Point the camera and follow the frame"></a>
+  <a href="#find-it-in-a-photo-you-have"><img src="docs/assets/readme/card-photo.webp" width="49%" alt="Use a photo you already have"></a>
+  <a href="#ask-an-ai-that-can-see"><img src="docs/assets/readme/card-ai.webp" width="49%" alt="Ask an AI: Claude or Gemini, with your key"></a>
+  <a href="#keep-it-private"><img src="docs/assets/readme/card-private.webp" width="49%" alt="Keep it private: no account, no internet needed"></a>
+</p>
+
+## Try it in a minute
+
+The first download is being prepared, and it will appear under
+[Releases](https://github.com/mdhaarishussain/find-your-shot/releases). Until then you can
+[build it yourself](docs/development.md). Then:
+
+<p align="center">
+  <img src="docs/assets/readme/film.webp" width="860" alt="The app in use, beside three steps. Tap once with the whole scene in view: a misty meadow with a golden tree on the right. Follow the words until the frame fits: the app says Turn right and A touch up, then That's it. Take the photo: only the framed tree is saved.">
 </p>
 
 <p align="center"><sub>The real app on a virtual phone, without internet. The turning is sped up.</sub></p>
 
-## What it does
+## Find it with the camera
 
-- **Finds the shot** in what the camera sees, or in a photo you already have, and offers a few clearly different ideas.
-- **Keeps the frame in place** while you move, with short directions such as "Turn right" and "A touch up".
-- **Takes only what is inside the frame**, cut from the full-size photo. It works even if you don't move at all.
-- **Tells you why** it chose the frame, in a line you can learn from.
-- **Says so** when nothing in the scene stands out, and still shows its best try.
+Tap **Find the shot**. The app compares about 1,700 possible frames and pins the best one to
+the scene. Then it tells you what to do, one short thing at a time: "Turn right", "A touch
+up", "That's it".
+
+- **Don't feel like moving?** Press the shutter anyway. Only what is inside the frame is
+  kept, cut from the full-size photo.
+- **Don't like the frame?** Tap **Another idea** for a clearly different one.
+- **Looked away?** The frame is still there when you come back, and an arrow shows the way.
+
+**Limit:** it only turns and zooms with you. It won't tell you to crouch, step closer or wait
+for the light. So far it has run on virtual phones with Android 13 and 15, and on no real one.
+
+## Find it in a photo you have
+
+Pick a photo from your gallery. The app frames the picture inside it and says why, in a line
+you can learn from:
 
 <p align="center">
-  <img src="docs/readme/screens.webp" width="860" alt="Three screens of the app. The first asks you to point at the whole scene. The second has a frame around a golden tree in a meadow. The third offers another idea for a canal in Venice.">
+  <img src="docs/assets/readme/photos.webp" width="860" alt="Three screens of the app. The first lets you choose a photo or an example. The second has a frame around a golden tree in a meadow and says Keep just this part. The third has a frame around a canal in Venice and says Frame the boat, right of centre, with open space beside it.">
 </p>
 
-## Install it
+**Limit:** it can only cut, not add. A small frame out of a small photo stays small.
 
-The first download is being prepared, and it will appear under [Releases](https://github.com/mdhaarishussain/find-your-shot/releases). Until then you can [build it yourself](#build-it). It isn't in any app store.
+## Ask an AI that can see
 
-It needs Android 10 or later.
+The phone's own picks are decent. An AI that looks at the scene does much better in our tests.
+Add your own key for Claude or Gemini in **Settings**, and each scan asks it instead.
 
-## How it picks
+- **It costs what the service charges your key.** With Claude's default model that is roughly
+  one to two US cents a scan. Gemini has a free tier with limits.
+- **If the AI can't be reached,** the phone picks by itself.
 
-| | On the phone | With an AI that can see |
+**Limit:** "much better" comes from 20 scenes, and the judges were AI too, not people. See
+[the test results](docs/test-results.md).
+
+## Keep it private
+
+Without a key, nothing leaves your phone. The app has no ads, no tracking and no sign-in.
+
+- **With a key,** each scan sends one small copy of the picture, about 900 pixels on its
+  longer side, straight to Anthropic or Google. There is no server in between.
+- **Your key** is kept encrypted on the phone. There is none in the app or in this repository.
+
+**Limit:** what Anthropic or Google does with a picture is up to their terms. On Gemini's free
+tier, Google may use it to improve its products. See [Privacy](docs/privacy.md).
+
+## What it does
+
+| Part | What it does |
+| --- | --- |
+| **The finder** | Looks for one clear subject, a good place for it, and nothing cut in half. Works without internet |
+| **The pinned frame** | Follows the scene while the phone turns, tilts and zooms, so the frame stays on its subject |
+| **The words** | One short direction at a time, then a buzz when the frame fits |
+| **Other ideas** | Offers further frames that are clearly different from the first |
+| **Honest answers** | Says so when nothing in the scene stands out, and still shows its best try |
+| **The saved photo** | Goes into your gallery, in the folder Find Your Shot. The whole picture too, if you ask for it |
+
+<details>
+<summary><strong>How well does it pick?</strong></summary>
+
+<br>
+
+Two AI judges looked at the picks without knowing where they came from. They would have kept:
+
+| Who picked | Scenes | Worth keeping |
 | --- | --- | --- |
-| **Internet** | Not needed | Needed for each scan |
-| **Account** | None | Your own key for Claude or Gemini |
-| **Cost** | Free | The AI service charges your key, or uses its free tier |
-| **How good** | Decent | Much better in my tests |
+| The phone by itself | 62 | 87 of 124 votes, about 7 in 10 |
+| An AI that looks at the scene | 20 others | 40 of 40 votes |
 
-**On the phone**, three small models and a set of composition rules compare about 1,700 possible frames. The rules look for one clear subject, a good place for it, and nothing cut in half.
+The scenes were different and the judges were not people, so read this as a direction, not as
+a score. The details are in [Test results](docs/test-results.md).
 
-**With an AI**, you add your own key in Settings. The app then asks Claude or Gemini where the photo is, and follows the answer.
+</details>
 
-### What leaves your phone
+## Is it the right tool?
 
-- **Without a key:** nothing.
-- **With a key:** each scan sends one small copy of the picture, about 900 pixels on its longer side, straight to Anthropic or Google. Nothing passes through a server of mine, because there isn't one. What they do with it is up to their terms, and on Gemini's free tier Google may use it to improve its products. Read those terms before you make a key. Google's, for example, are for people of 18 and over.
-- **Your key** is kept encrypted on the phone. There is no key in this repository or in the app.
+- **Yes** if you want to learn to see the picture in a scene, or want a second opinion before you press the shutter.
+- **Your phone's own camera** suits you better if you already know what you want to frame. Its grid lines are enough.
+- **A photo editor** suits colour, light and fine retouching. This app only cuts.
+- **On an iPhone?** This one is for Android only. [Framed](https://shootframed.com/) has a similar idea there.
 
-There are no ads, no tracking and no sign-in.
+## Contributing
 
-## What it can't do yet
+You don't have to write code. The most useful thing is a scene where the pick was wrong: the
+[issue form](https://github.com/mdhaarishussain/find-your-shot/issues/new/choose) asks what you
+pointed at and what you would have framed. For code, start with
+[CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
 
-- **It is new.** So far it has run on five virtual phones, with Android 13 and 15, and on no real one. If it misbehaves on yours, please [open an issue](https://github.com/mdhaarishussain/find-your-shot/issues).
-- **The phone's own picks are hit and miss.** In my tests, judges would have kept about 7 in 10 of them (62 scenes) and all of the AI's (20 other scenes). Those judges were AI too, not people.
-- **It only turns and zooms with you.** It won't tell you to crouch, step closer or wait for the light.
-- **It works on stills.** There is no video.
-
-## Build it
-
-You need JDK 17, the Android SDK (platform 36) and Python 3.
-
-```bash
-pip install torch h5py onnx onnxruntime numpy
-python tools/models/convert.py app/src/main/assets/models   # fetches the models from their makers
-./gradlew :core:test :app:assembleRelease
-```
-
-- **`core`** is plain Java with no Android in it: the frames, the rules, the tracker that keeps the frame pinned, the directions and the link to the AI services. Its tests run on any computer.
-- **`app`** is the Android app, in Kotlin with Jetpack Compose, Material 3 and CameraX.
-- **`tools/lab`** uses the app on an emulator whose camera can be turned by a script. The script does what the app says until the app says "That's it".
-
-## Help out
-
-You don't have to write code. The most useful thing right now is a scene where the pick was wrong: [open an issue](https://github.com/mdhaarishussain/find-your-shot/issues) with your phone's model, what you pointed at and what you would have framed. Add the photo only if it's yours and you're fine with it being public.
-
-If you do write code, small pull requests are welcome. Run `./gradlew :core:test` first.
+Found a security hole? Please report it privately, as the [security policy](SECURITY.md)
+describes.
 
 ## Credits
 
 The phone's own picks rest on three small models that other people made and gave away:
 
-| Model | Made by | Licence | Learned from |
+| Model | Made by | License | Learned from |
 | --- | --- | --- | --- |
 | [YOLOX-tiny](https://github.com/Megvii-BaseDetection/YOLOX), finds people, animals and things | Megvii | Apache 2.0 | COCO |
 | [Grid Anchor based Image Cropping](https://github.com/HuiZeng/Grid-Anchor-based-Image-Cropping-Pytorch), ranks the frames | Hui Zeng, Lida Li, Zisheng Cao and Lei Zhang, in the [version by lld533](https://github.com/lld533/Grid-Anchor-based-Image-Cropping-Pytorch) | MIT | GAICD |
 | [NIMA](https://github.com/idealo/image-quality-assessment), rates the scene | idealo | Apache 2.0 | AVA |
 
-COCO, GAICD and AVA are collections of people's photos with terms of their own. None of those photos are in the app or in this repository.
+COCO, GAICD and AVA are collections of people's photos with terms of their own. None of those
+photos are in the app or in this repository. The pictures on this page are drawn, or show views
+by [Poly Haven](https://polyhaven.com) (CC0). Everything else the app is built on, with the full
+license texts, is in [docs/licences](docs/licences).
 
-The rest:
-
-- **Running the models:** [ONNX Runtime](https://github.com/microsoft/onnxruntime) by Microsoft, MIT.
-- **Android libraries:** AndroidX, CameraX, Compose and Material 3 by Google, and Kotlin by JetBrains, Apache 2.0.
-- **Pictures on this page and the examples in the app:** views from "Spruit Sunrise" and "San Giuseppe Bridge" by [Poly Haven](https://polyhaven.com), and a coffee cup by Rachel Michetti from [scikit-image](https://scikit-image.org), all CC0.
-
-The full licence texts are in [licences](licences).
-
-## Licence
-
-[GNU General Public License, version 3](LICENSE). Use it, change it and share it. If you pass on a changed version, pass on its source too.
+<p align="center">
+  Made by <a href="https://github.com/mdhaarishussain">Md Haaris Hussain</a>, under the <a href="LICENSE">GPL-3.0 license</a>.
+</p>
