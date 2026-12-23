@@ -65,7 +65,7 @@ fun SettingsScreen(m: ShotModel, onBack: () -> Unit) = Scaffold(topBar = { TopAp
         Heading("This phone")
         PhoneCheck(m)
         Heading("About")
-        Text("Version ${BuildConfig.VERSION_NAME}, a first test build.\n\nWithout an AI connected, nothing leaves your phone. With one connected, each scan sends one small picture to that service with your key, and nothing else goes anywhere.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Version ${BuildConfig.VERSION_NAME}, an early version.\n\nWithout an AI connected, nothing leaves your phone. With one connected, each scan sends one small picture to that service with your key, and nothing else goes anywhere.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Text(CREDITS, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }

@@ -21,7 +21,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with the building machine's own throwaway key, for testing only. A real release needs its own key, kept out of this repository.
+            // Signed with the building machine's own throwaway key, for testing only. The Release workflow signs again with the app's own key.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
