@@ -29,6 +29,7 @@ Point your phone at the whole scene and tap once. A frame appears around the bes
 - **Keeps the frame in place** while you move, with short directions such as "Turn right" and "A touch up".
 - **Takes only what is inside the frame**, cut from the full-size photo. It works even if you don't move at all.
 - **Tells you why** it chose the frame, in a line you can learn from.
+- **Says so** when nothing in the scene stands out, and still shows its best try.
 
 ## Install it
 

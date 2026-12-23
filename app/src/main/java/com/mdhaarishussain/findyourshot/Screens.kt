@@ -201,7 +201,7 @@ private fun Words(title: String, body: String) = Column {
 }
 
 @Composable
-private fun IdeaWords(g: Stage.Guiding) = Words(if (g.found.worth) g.idea.tip else "Nothing stands out. My best try: ${g.idea.tip.replaceFirstChar { it.lowercase() }}", g.found.note ?: "${g.idea.why} Picked by ${g.found.by}.".trim())
+private fun IdeaWords(g: Stage.Guiding) = Words(g.idea.tip, g.found.note ?: "${if (g.found.worth) "" else "Nothing here stands out, so this is my best try. "}${g.idea.why} Picked by ${g.found.by}.".trim())
 
 @Composable
 private fun Waiting(by: String, body: String, cancel: () -> Unit) {
