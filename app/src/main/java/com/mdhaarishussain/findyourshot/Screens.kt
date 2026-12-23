@@ -120,7 +120,7 @@ fun CameraScreen(m: ShotModel, onSettings: () -> Unit, onPhotos: () -> Unit) {
             when (stage) {
                 is Stage.Looking -> TryingFrames()
                 is Stage.Guiding -> {
-                    PinnedFrame({ m.look }, { m.missing })
+                    if (!m.lost) PinnedFrame({ m.look }, { m.missing })
                     val say by remember { derivedStateOf { when { m.lost -> "I lost the spot"; m.missing -> "Hold steady"; else -> m.look?.say ?: "" } } }; val fits by remember { derivedStateOf { m.look?.fits == true && !m.missing } }
                     if (say.isNotEmpty()) Says(say, fits, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
                 }

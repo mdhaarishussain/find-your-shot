@@ -64,6 +64,13 @@ def camera():
         before = len(saved()); d(description="Take the photo").click(); note(has("Saved to your photos", 20), f"scan {i + 1}: the photo is taken and saved"); note(True, f"scan {i + 1}: " + ("the camera lost its photo, so the live picture was kept" if has("smaller live picture", 1.5) else "it is the camera's full-size photo")); time.sleep(1); shot(f"scan{i}-taken"); note(len(saved()) == before + 1, "one new file"); tap("Take another"); time.sleep(2)
 
 # 3. what happens when the scene disappears
+def says(what, wait):
+    """Reads the whole screen again and again, since a live camera picture never lets the quick look settle."""
+    end = time.time() + wait
+    while time.time() < end:
+        if what in texts(): return True
+        time.sleep(.5)
+    return False
 def gone():
     if not steer: return
     for k in range(8):                                                   # the button sleeps until the camera is awake
@@ -72,9 +79,8 @@ def gone():
     note(d(text="Another idea").exists(timeout=25), "finds a frame right after opening"); pose(right=70, down=0); time.sleep(4)
     say = next((x for x in texts() if re.match(r"(Turn|Tilt|A touch) ", x) or x == "I lost the spot"), ""); note(say == "Turn left", f"turned far away, it points back ({say})"); shot("far-away")
     pose(right=0); time.sleep(4); say = next((x for x in texts() if re.match(r"(Turn|Tilt|A touch|That|Hold) ?", x)), ""); note(d(text="Another idea").exists() and say != "", f"turned back, the frame is there again ({say})"); shot("back-in-view")
-    pose(right=150, jump=True); note(has("I lost the spot", 25), "says so when the scene is gone at once"); shot("lost"); pose(right=0, jump=True); time.sleep(1.5); shot("scene-is-back")
-    if d(text="Look again").exists(timeout=1): tap("Look again", 2); note(d(text="Another idea").exists(timeout=30), "looks again when asked")
-    else: note(d(text="Another idea").exists(timeout=5), "finds the scene again by itself")
+    pose(right=150, jump=True); note(says("I lost the spot", 20), "says so when the scene is gone at once"); shot("lost"); pose(right=0, jump=True); time.sleep(1.5); shot("scene-is-back")
+    note(says("Another idea", 8), "finds the scene again by itself")
     pose(jump=False); d.press("back"); time.sleep(1)
 
 # 4. settings
