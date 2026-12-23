@@ -97,9 +97,9 @@ private fun Stagey(bar: @Composable RowScope.() -> Unit, picture: @Composable Bo
 @Composable
 fun CameraScreen(m: ShotModel, onSettings: () -> Unit, onPhotos: () -> Unit) {
     val context = LocalContext.current; val owner = LocalLifecycleOwner.current; val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FIT_CENTER } }
-    var trouble by remember { mutableStateOf<String?>(null) }; var rig by remember { mutableStateOf<Rig?>(null) }
+    var rig by remember { mutableStateOf<Rig?>(null) }
     LaunchedEffect(owner, m.restarts) {
-        try { m.rig?.stop(); m.rig = null; rig = null; rig = Rig.start(context, owner, view, m::frame).also { m.rig = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { android.util.Log.e(ShotModel.TAG, "camera", e); trouble = e.message ?: e.javaClass.simpleName }
+        try { m.rig?.stop(); m.rig = null; rig = null; m.cameraTrouble = null; rig = Rig.start(context, owner, view, m::frame).also { m.rig = it; m.cameraSeen = it.describe() } } catch (e: CancellationException) { throw e } catch (e: Exception) { android.util.Log.e(ShotModel.TAG, "camera", e); m.cameraTrouble = e.message ?: e.javaClass.simpleName }
     }
     DisposableEffect(owner) { onDispose { m.rig?.stop(); m.rig = null; if (m.opened == null) m.startOver() } }
     // The camera goes back to no zoom while the app is hidden.
@@ -127,7 +127,11 @@ fun CameraScreen(m: ShotModel, onSettings: () -> Unit, onPhotos: () -> Unit) {
                 is Stage.Taken -> Image(stage.picture.asImageBitmap(), "The photo you took", Modifier.fillMaxSize().background(Color.Black), contentScale = ContentScale.Fit)
                 Stage.Ready -> rig?.let { r -> Zooms(r, zoomed.value, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) { z -> zoomed.value = z; r.zoomTo(z) } }
             }
-            if (trouble != null) Text("The camera didn't start.\n$trouble\n\nYou can still try it on a photo.", Modifier.padding(28.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            if (m.cameraTrouble != null) Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("The camera didn't start", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.height(8.dp))
+                Text("Another app may be using it. Close that app and try again, or restart the phone. You can still find the shot in a photo.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center); Spacer(Modifier.height(20.dp))
+                FilledTonalButton(m::restartCamera, Modifier.height(52.dp)) { Text("Try again") }
+            }
         },
         panel = {
             val shoot = { m.take(ContextCompat.getMainExecutor(context)) }

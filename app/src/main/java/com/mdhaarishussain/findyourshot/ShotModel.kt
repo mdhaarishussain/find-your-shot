@@ -206,6 +206,11 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Goes up when the camera has to be started again. */
     var restarts by mutableStateOf(0); private set
+    /** Why the camera didn't start, in its own words, for the phone check. */
+    var cameraTrouble by mutableStateOf<String?>(null)
+    /** What the camera said about itself when it last started. */
+    var cameraSeen: String? = null
+    fun restartCamera() { restarts++ }
     private val shots = AtomicInteger()
     /** Set while the next live picture is wanted as a spare for the photo being taken. */
     @Volatile private var spareNext = false
@@ -318,7 +323,7 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
             appendLine("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}, ${mem.totalMem / 1_000_000} MB memory, ${android.os.Build.SUPPORTED_ABIS.firstOrNull()}")
             appendLine(if (r != null) "Finder: ${all} ms in all, " + m!!.took.entries.joinToString { "${it.key} ${it.value} ms" } else "Finder: failed, ${modelsFailed ?: "no reason given"}")
             if (r != null) appendLine("Test scene: ${r.ideas.first().tip}, rating ${"%.2f".format(java.util.Locale.ROOT, r.rating)}")
-            appendLine(rig?.describe() ?: "Camera: not running")
+            appendLine(rig?.describe() ?: cameraSeen ?: ("Camera: not running" + (cameraTrouble?.let { ". $it" } ?: "")))
             append("Camera pictures: ${framesPerSecond.toInt()} a second, ${"%.1f".format(java.util.Locale.ROOT, trackMs)} ms to follow each")
         }
     }
