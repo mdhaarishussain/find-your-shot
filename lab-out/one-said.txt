@@ -1,0 +1,23 @@
+   9.8 frame
+  12.9 Tilt up
+  14.1 Tilt up
+  15.4 Turn right
+  16.3 Tilt up
+  17.6 Turn right
+  18.7 A touch up
+  19.6 A touch up
+  20.6 A touch up
+  21.6 A touch right
+  22.3 A touch up
+  23.3 A touch right
+  24.4 A touch up
+  24.9 A touch right
+  25.3 A touch right
+  26.2 A touch up
+  27.5 A touch up
+  28.5 A touch up
+  29.3 A touch right
+  29.9 A touch up
+  31.0 A touch right
+  32.0 That's it
+  37.6 saved
