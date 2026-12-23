@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/assets/readme/banner.png" width="860" alt="Find Your Shot. You can tell there's a picture here. This camera shows you where. A drawn phone stands in a pale landscape and frames a golden tree.">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/assets/readme/banner-phone.webp">
+    <img src="docs/assets/readme/banner.webp" width="860" alt="Find Your Shot. You can feel there's a photo here. This shows you where. A wide, dimmed view of a waterfall. One part of it is lit and framed: a person with open arms under a rainbow.">
+  </picture>
 </p>
 
 <h1 align="center">Find Your Shot</h1>
@@ -9,11 +12,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mdhaarishussain/find-your-shot/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/mdhaarishussain/find-your-shot/android.yml?branch=main&style=flat-square&label=tests&labelColor=1c2233" alt="Tests"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-b5d3f5?style=flat-square&labelColor=1c2233" alt="License: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/android-10%20and%20later-b4e2cb?style=flat-square&labelColor=1c2233" alt="Android 10 and later">
-  <img src="https://img.shields.io/badge/internet-optional-f5e198?style=flat-square&labelColor=1c2233" alt="Internet is optional">
-  <img src="https://img.shields.io/badge/account-not%20needed-f9c0a4?style=flat-square&labelColor=1c2233" alt="No account needed">
+  <a href="https://github.com/mdhaarishussain/find-your-shot/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/mdhaarishussain/find-your-shot/android.yml?branch=main&style=flat-square&label=tests&labelColor=11120f" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-ffc145?style=flat-square&labelColor=11120f" alt="License: GPL-3.0"></a>
+  <img src="https://img.shields.io/badge/android-10%20and%20later-ffc145?style=flat-square&labelColor=11120f" alt="Android 10 and later">
+  <img src="https://img.shields.io/badge/internet-optional-ffc145?style=flat-square&labelColor=11120f" alt="Internet is optional">
+  <img src="https://img.shields.io/badge/account-not%20needed-ffc145?style=flat-square&labelColor=11120f" alt="No account needed">
 </p>
 
 <p align="center">
@@ -28,13 +31,6 @@ feeling is why this app exists. Point your phone at the whole scene and tap once
 appears around the best photo in it and stays pinned there while you turn and zoom. When it
 fits, the phone buzzes and you take it.
 
-<p align="center">
-  <a href="#find-it-with-the-camera"><img src="docs/assets/readme/card-camera.webp" width="49%" alt="Point the camera and follow the frame"></a>
-  <a href="#find-it-in-a-photo-you-have"><img src="docs/assets/readme/card-photo.webp" width="49%" alt="Use a photo you already have"></a>
-  <a href="#ask-an-ai-that-can-see"><img src="docs/assets/readme/card-ai.webp" width="49%" alt="Ask an AI: Claude or Gemini, with your key"></a>
-  <a href="#keep-it-private"><img src="docs/assets/readme/card-private.webp" width="49%" alt="Keep it private: no account, no internet needed"></a>
-</p>
-
 ## Try it in a minute
 
 The first download is being prepared, and it will appear under
@@ -42,7 +38,10 @@ The first download is being prepared, and it will appear under
 [build it yourself](docs/development.md). Then:
 
 <p align="center">
-  <img src="docs/assets/readme/film.webp" width="860" alt="The app in use, beside three steps. Tap once with the whole scene in view: a misty meadow with a golden tree on the right. Follow the words until the frame fits: the app says Turn right and A touch up, then That's it. Take the photo: only the framed tree is saved.">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/assets/readme/film-phone.webp">
+    <img src="docs/assets/readme/film.webp" width="860" alt="The app in use, beside three steps. Tap once with the whole scene in view: a misty meadow with a golden tree on the right. Follow the words until the frame fits: the app says Turn right and A touch up, then That's it. Take the photo: only the framed tree is saved.">
+  </picture>
 </p>
 
 <p align="center"><sub>The real app on a virtual phone, without internet. The turning is sped up.</sub></p>
@@ -52,6 +51,12 @@ The first download is being prepared, and it will appear under
 Tap **Find the shot**. The app compares about 1,700 possible frames and pins the best one to
 the scene. Then it tells you what to do, one short thing at a time: "Turn right", "A touch
 up", "That's it".
+
+<p align="center">
+  <img src="docs/assets/readme/view-turn.webp" width="32%" alt="The camera view says Turn right. The frame is around a golden tree at the right edge.">
+  <img src="docs/assets/readme/view-up.webp" width="32%" alt="The camera view says A touch up. The tree is nearly in the middle.">
+  <img src="docs/assets/readme/view-fits.webp" width="32%" alt="The camera view says That's it. The whole frame has turned amber.">
+</p>
 
 - **Don't feel like moving?** Press the shutter anyway. Only what is inside the frame is
   kept, cut from the full-size photo.
@@ -63,14 +68,93 @@ for the light. So far it has run on virtual phones with Android 13 and 15, and o
 
 ## Find it in a photo you have
 
-Pick a photo from your gallery. The app frames the picture inside it and says why, in a line
-you can learn from:
+Pick a photo from your gallery. On the left is the scene with the app's frame, on the right the
+photo it keeps. It said: "Zoom in on the boat. It sits in the middle and fills the frame."
 
 <p align="center">
-  <img src="docs/assets/readme/photos.webp" width="860" alt="Three screens of the app. The first lets you choose a photo or an example. The second has a frame around a golden tree in a meadow and says Keep just this part. The third has a frame around a canal in Venice and says Frame the boat, right of centre, with open space beside it.">
+  <img src="docs/assets/readme/kept.webp" width="860" alt="Left: a lake at sunset, dimmed, with a frame around two boats on the shore and the light behind them. Right: only what was inside the frame, as a photo of its own.">
 </p>
 
 **Limit:** it can only cut, not add. A small frame out of a small photo stays small.
+
+## What it picks, and why
+
+Six scenes, each with the first pick of the phone's own finder, without internet or an AI
+service. In quotes is what the app says.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/pick-fisherman.webp" alt="A fisherman throws a net from his boat at sunset. The frame holds him and the boat and leaves out the empty water."><br>
+      <b>"Zoom in on the person"</b><br>"Right of centre, with open space beside them."
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/pick-gull.webp" alt="A gull in flight. The frame leaves room in front of it."><br>
+      <b>"Frame the bird"</b><br>"Left of centre, with open space beside it."
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/pick-peak.webp" alt="A mountain ridge under heavy clouds. The frame holds the one peak that stands clear."><br>
+      <b>"Zoom in on this part"</b><br>It keeps the one peak that stands clear of the clouds.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/pick-forest.webp" alt="A dark forest. An upright frame holds the path and the sunbeams on the left."><br>
+      <b>"Keep just this part, phone upright"</b><br>It keeps the path and the sunbeams, and leaves the dark half out.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/pick-grass.webp" alt="A field of tall grass. The frame holds one ear of grass in the light."><br>
+      <b>"Zoom in on this part"</b><br>It keeps the ears that catch the light.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/pick-beach.webp" alt="A beach at dusk. The frame holds the rock, the surf and the last light."><br>
+      <b>"Zoom in on this part"</b><br>It keeps the rock, the surf and the last of the light.
+    </td>
+  </tr>
+</table>
+
+When it recognises a person, an animal or a thing, it names it and says why the frame works. When
+it doesn't, it goes by the picture alone and says only how many frames it compared.
+
+## How 1,877 frames come down to one
+
+<p align="center">
+  <img src="docs/assets/readme/sieve.webp" width="860" alt="The same waterfall four times. One: covered in hundreds of thin frames. Two: fewer frames. Three: a couple of dozen frames, and a white box around the person. Four: one frame around the person and the rainbow.">
+</p>
+
+1. **Every frame it tries:** three shapes in seven sizes, moved over the picture in small steps.
+2. **The 120 that people would like best,** says a small model that learned from people's ratings of crops.
+3. **The 24 still on top** once it has found the person, in the white box, and applied its rules: keep
+   the subject whole, give it a good place, let it fill the frame.
+4. **The one that wins.** The app says: "Zoom in on the person. Right of centre, with open space beside them."
+
+A camera view has a little fewer, about 1,700. [How it picks](docs/how-it-picks.md) explains the rest.
+
+## When it gets it wrong
+
+It does, and you'll notice. It knows 80 kinds of things, and at times it mistakes something else
+for one of them. These three are real, too:
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="docs/assets/readme/pick-koala.webp" alt="A koala asleep in a tree, well framed."><br>
+      <b>"Frame the teddy bear"</b><br>A good frame around a koala.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/assets/readme/pick-bottle.webp" alt="A bottle with a message in it, on the shore, well framed."><br>
+      <b>"Frame the banana"</b><br>A good frame around a message in a bottle.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/assets/readme/pick-window.webp" alt="A window in a log cabin. The frame cuts off its left side."><br>
+      <b>"Frame the bird"</b><br>There is no bird, and the window is cut in two.
+    </td>
+  </tr>
+</table>
+
+When the frame itself is wrong, tap **Another idea**.
 
 ## Ask an AI that can see
 
@@ -151,9 +235,9 @@ The phone's own picks rest on three small models that other people made and gave
 | [NIMA](https://github.com/idealo/image-quality-assessment), rates the scene | idealo | Apache 2.0 | AVA |
 
 COCO, GAICD and AVA are collections of people's photos with terms of their own. None of those
-photos are in the app or in this repository. The pictures on this page are drawn, or show views
-by [Poly Haven](https://polyhaven.com) (CC0). Everything else the app is built on, with the full
-license texts, is in [docs/licences](docs/licences).
+photos are in the app or in this repository. The photos on this page are free for any use (CC0),
+and [Photos](docs/photos.md) names who took them. Everything else the app is built on, with the
+full license texts, is in [docs/licences](docs/licences).
 
 <p align="center">
   Made by <a href="https://github.com/mdhaarishussain">Md Haaris Hussain</a>, under the <a href="LICENSE">GPL-3.0 license</a>.
