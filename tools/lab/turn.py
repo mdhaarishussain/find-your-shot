@@ -15,7 +15,7 @@ print("held at", first, flush=True); now = {"right": 0.0, "down": 0.0}; sent = N
 while True:
     try: want = json.load(open("/tmp/pose.json"))
     except Exception: want = now
-    for n in now: now[n] += max(-1.5, min(1.5, want[n] - now[n]))
+    for n in now: now[n] = want[n] if want.get("jump") else now[n] + max(-1.5, min(1.5, want[n] - now[n]))
     to = [first[0] - now["down"], first[1] - now["right"], first[2]]
     if to != sent: phone.setPhysicalModel(pb.PhysicalModelValue(target=TURN, value=pb.ParameterValue(data=to)), timeout=5); sent = to
     time.sleep(.04)

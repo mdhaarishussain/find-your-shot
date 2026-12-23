@@ -130,7 +130,7 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
     private var buzzed = false
     var trackMs by mutableStateOf(0f); private set
     var framesPerSecond by mutableStateOf(0f); private set
-    private var lastFrameAt = 0L
+    @Volatile private var lastFrameAt = 0L
     /** Called on each match, for the small buzz. */
     var onFit: () -> Unit = {}
 
@@ -142,9 +142,10 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
             if (r.zoom > 1.02f) r.zoomTo(1f)
             val settle = 450 - (SystemClock.elapsedRealtime() - r.zoomedAt); if (settle > 0) delay(settle)
             scanZoom = r.zoom; scanNext = true
-            delay(4000)
+            // A slow phone can need several seconds to wake its camera.
+            delay(4000); if (lastFrameAt < r.startedAt) delay(10_000)
             // A scan that began has cancelled this wait, so getting here means that none did.
-            startOver(); message = "The camera isn't sending pictures. Close the app and open it again."
+            startOver(); restartCamera(); message = "The camera wasn't sending pictures. I've restarted it, so try again."
         }
     }
 

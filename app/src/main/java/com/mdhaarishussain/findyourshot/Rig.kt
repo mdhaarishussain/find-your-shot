@@ -39,6 +39,7 @@ import kotlin.math.atan
 /** The running back camera: preview, small pictures for following the scene, and full-size photos, all showing the same view. */
 class Rig private constructor(private val camera: Camera, val capture: ImageCapture, private val eyes: ExecutorService, private val provider: ProcessCameraProvider, private val preview: PreviewView, private val about: String, val view: Double) {
     private val main = Handler(Looper.getMainLooper())
+    val startedAt = SystemClock.elapsedRealtime()
     val least = camera.cameraInfo.zoomState.value?.minZoomRatio ?: 1f
     val most = (camera.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f).coerceAtMost(8f)
     /** The zoom last asked for. */
