@@ -4,7 +4,7 @@ What changed in each version. The format is based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
-## [0.1.0]
+## [0.1.0] - 2026-12-23
 
 The first version.
 
@@ -19,3 +19,6 @@ The first version.
 - **Keeping only what is inside the frame**, cut from the full-size photo, and the whole picture
   as well if you switch that on.
 - **Check this phone** in Settings, which times the finder and lists what the camera can do.
+
+[Unreleased]: https://github.com/mdhaarishussain/find-your-shot/compare/v0.1.0...main
+[0.1.0]: https://github.com/mdhaarishussain/find-your-shot/releases/tag/v0.1.0

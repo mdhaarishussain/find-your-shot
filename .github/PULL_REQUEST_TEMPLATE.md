@@ -13,6 +13,6 @@
 - [ ] `./gradlew :core:test` passes
 - [ ] It still works without internet and without a key
 - [ ] New words in the app are short and plain
-- [ ] New models, pictures or fonts may be passed on, and are listed in `docs/licences`
+- [ ] New models, pictures or fonts may be passed on, and are listed in `licences`
 - [ ] No keys, and no photos of people who haven't agreed, in the code or in this pull request
 - [ ] A line in `CHANGELOG.md`, if someone using the app would notice

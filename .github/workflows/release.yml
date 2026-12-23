@@ -1,6 +1,6 @@
 name: Release
 
-# Publishes the app for everyone. It starts only when a maintainer presses "Run workflow", never by itself. See docs/releasing.md.
+# Publishes the app for everyone. It starts only when a maintainer presses "Run workflow", never by itself. See .github/RELEASING.md.
 on:
   workflow_dispatch:
     inputs:
@@ -31,10 +31,10 @@ jobs:
         run: |
           V=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts); echo "V=$V" >> "$GITHUB_ENV"
           test "$GITHUB_REF" = refs/heads/main || { echo "::error::Run this on the main branch"; exit 1; }
-          test -f "docs/releases/$V.md" || { echo "::error::There are no notes for $V in docs/releases"; exit 1; }
+          test -f ".github/release-notes/$V.md" || { echo "::error::There are no notes for $V in .github/release-notes"; exit 1; }
           ! gh release view "v$V" > /dev/null 2>&1 || { echo "::error::v$V is out already. Raise versionName and versionCode first"; exit 1; }
           TESTED=$(gh run list --workflow android.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
-          test -n "$TESTED" && git fetch -q --depth 1 origin "$TESTED" && git diff --quiet "$TESTED" HEAD -- . ':!docs' ':!*.md' || { echo "::error::The tests haven't passed on this version of the code yet. Wait for 'Build and try' to turn green"; exit 1; }
+          test -n "$TESTED" && git fetch -q --depth 1 origin "$TESTED" && git diff --quiet "$TESTED" HEAD -- app core gradle tools/models build.gradle.kts settings.gradle.kts gradle.properties gradlew || { echo "::error::The tests haven't passed on this version of the app yet. Wait for 'Build and try' to turn green"; exit 1; }
       - name: The signing key
         env:
           SIGNING_PHRASE: ${{ inputs.rehearse && 'a rehearsal, so this phrase signs nothing real' || secrets.SIGNING_PHRASE }}
@@ -72,4 +72,4 @@ jobs:
           echo "$PRINT" > out/signing-certificate.txt; (cd out && sha256sum "find-your-shot-$V.apk" > SHA256SUMS.txt); ls -la out
       - name: Publish
         if: ${{ !inputs.rehearse }}
-        run: gh release create "v$V" --target "$GITHUB_SHA" --title "Find Your Shot $V" --notes-file "docs/releases/$V.md" out/*
+        run: gh release create "v$V" --target "$GITHUB_SHA" --title "Find Your Shot $V" --notes-file ".github/release-notes/$V.md" out/*

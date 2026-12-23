@@ -1,0 +1,36 @@
+name: Something doesn't work
+description: The app crashes, the camera doesn't start, the frame drifts away, or a photo isn't saved.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste an AI key here.** For security problems, use the private link in the list before this form.
+  - type: input
+    id: phone
+    attributes:
+      label: Your phone and its Android version
+      placeholder: Samsung Galaxy M32 5G, Android 13
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: The app's version
+      description: In Settings, at the bottom.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: Check this phone
+      description: In the app, open Settings, tap Check this phone, then Copy, and paste it here. It holds no pictures.
+      render: text

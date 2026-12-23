@@ -13,3 +13,4 @@ __pycache__/
 /lab-out/
 # fetched and converted by tools/models/convert.py
 /app/src/main/assets/models/
+/social-preview.jpg

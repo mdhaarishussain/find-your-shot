@@ -1,0 +1,24 @@
+name: An idea
+description: Something the app could do, or do better.
+title: "[Idea]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: moment
+    attributes:
+      label: When would you have wanted it?
+      description: Tell the moment, such as "at a wedding, with everyone moving".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should the app do then?
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I would like to work on this myself.

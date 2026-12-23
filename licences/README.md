@@ -9,6 +9,7 @@ Find Your Shot itself is under the GNU General Public License, version 3. See [L
 | Crop ranking, GAIC MobileNetV2 | Hui Zeng, Lida Li, Zisheng Cao and Lei Zhang, PyTorch version by lld533 | [MIT](Grid-Anchor-Image-Cropping-MIT.txt) | Converted from PyTorch to ONNX, same weights. |
 | ONNX Runtime 1.22.0 | Microsoft | [MIT](ONNX-Runtime-MIT.txt), with [notices of its own parts](ONNX-Runtime-third-party-notices.txt) | Nothing. |
 | AndroidX, CameraX, Compose, Material 3, Kotlin | Google, JetBrains | [Apache 2.0](Android-libraries-Apache-2.0.txt) | Nothing. |
+| Lettering in the README's pictures, Roboto | The Roboto Project Authors | SIL Open Font License 1.1 | Nothing. Used in pictures only, not in the app. |
 | Example views "Spruit Sunrise" and "San Giuseppe Bridge" | Poly Haven | CC0 | Cut from the full panoramas. |
 | Example photo of a coffee cup | Rachel Michetti, by way of scikit-image | CC0 | Nothing. |
 

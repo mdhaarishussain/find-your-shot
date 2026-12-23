@@ -34,7 +34,7 @@ explains the parts.
 - It has to work without an account and without internet. An AI service stays a choice.
 - Nothing leaves the phone unless the person has connected a service themselves.
 - New models, pictures and fonts need a licence that allows passing them on. Add them to
-  [docs/licences](docs/licences).
+  [licences](licences).
 - Words in the app are short and plain, without jargon.
 
 By contributing, you agree that your work is published under the [GPL-3.0 license](LICENSE).

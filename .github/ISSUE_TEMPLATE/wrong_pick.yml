@@ -1,0 +1,48 @@
+name: A wrong pick
+description: The app framed the wrong thing, or missed the photo that was there.
+title: "[Pick]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These reports are the best way to make the app better. You don't need to be a photographer.
+
+        **Everything here is public.** Attach a photo only if it is yours, everyone in it agrees, and you are fine with anyone seeing it. A screenshot of the app is best.
+  - type: input
+    id: scene
+    attributes:
+      label: What did you point it at?
+      placeholder: A narrow street with a red bicycle against a wall
+    validations:
+      required: true
+  - type: input
+    id: framed
+    attributes:
+      label: What did the app frame?
+      placeholder: The parked car on the left
+    validations:
+      required: true
+  - type: input
+    id: wanted
+    attributes:
+      label: What would you have framed, and why?
+      placeholder: The bicycle, with some of the wall above it
+    validations:
+      required: true
+  - type: dropdown
+    id: picker
+    attributes:
+      label: Who picked it?
+      description: The app says so under the frame.
+      options:
+        - The phone
+        - Claude
+        - Gemini
+    validations:
+      required: true
+  - type: textarea
+    id: picture
+    attributes:
+      label: A picture, if you may share it
+      description: Drag it in here.

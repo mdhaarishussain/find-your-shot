@@ -13,6 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/mdhaarishussain/find-your-shot/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/mdhaarishussain/find-your-shot/android.yml?branch=main&style=flat-square&label=tests&labelColor=11120f" alt="Tests"></a>
+  <a href="https://github.com/mdhaarishussain/find-your-shot/releases/latest"><img src="https://img.shields.io/github/v/release/mdhaarishussain/find-your-shot?style=flat-square&label=release&labelColor=11120f&color=ffc145" alt="Newest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-ffc145?style=flat-square&labelColor=11120f" alt="License: GPL-3.0"></a>
   <img src="https://img.shields.io/badge/android-10%20and%20later-ffc145?style=flat-square&labelColor=11120f" alt="Android 10 and later">
   <img src="https://img.shields.io/badge/internet-optional-ffc145?style=flat-square&labelColor=11120f" alt="Internet is optional">
@@ -20,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mdhaarishussain/find-your-shot/releases"><strong>Releases</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/mdhaarishussain/find-your-shot/releases/latest"><strong>Download</strong></a> &nbsp;·&nbsp;
   <a href="docs/how-it-picks.md"><strong>How it picks</strong></a> &nbsp;·&nbsp;
   <a href="docs/privacy.md"><strong>Privacy</strong></a> &nbsp;·&nbsp;
   <a href="https://github.com/mdhaarishussain/find-your-shot/issues/new/choose"><strong>Report a wrong pick</strong></a>
@@ -33,9 +34,9 @@ fits, the phone buzzes and you take it.
 
 ## Try it in a minute
 
-The first download is being prepared, and it will appear under
-[Releases](https://github.com/mdhaarishussain/find-your-shot/releases). Until then you can
-[build it yourself](docs/development.md). Then:
+**[Download Find Your Shot 0.1.0](https://github.com/mdhaarishussain/find-your-shot/releases/download/v0.1.0/find-your-shot-0.1.0.apk)** (86 MB) on your
+Android phone and open the file. Android asks whether your browser may install apps. Allow it for
+this once. The notes are on the [release page](https://github.com/mdhaarishussain/find-your-shot/releases/tag/v0.1.0). Then:
 
 <p align="center">
   <picture>
@@ -237,7 +238,7 @@ The phone's own picks rest on three small models that other people made and gave
 COCO, GAICD and AVA are collections of people's photos with terms of their own. None of those
 photos are in the app or in this repository. The photos on this page are free for any use (CC0),
 and [Photos](docs/photos.md) names who took them. Everything else the app is built on, with the
-full license texts, is in [docs/licences](docs/licences).
+full license texts, is in [licences](licences).
 
 <p align="center">
   Made by <a href="https://github.com/mdhaarishussain">Md Haaris Hussain</a>, under the <a href="LICENSE">GPL-3.0 license</a>.

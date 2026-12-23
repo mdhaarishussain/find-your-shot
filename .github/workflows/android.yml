@@ -6,7 +6,7 @@ name: Build and try
 on:
   push:
     branches: ["**"]
-    paths-ignore: ["**.md", "docs/**"]
+    paths-ignore: ["**.md", "docs/**", "tools/pictures/**", ".github/ISSUE_TEMPLATE/**", ".github/workflows/release.yml", ".editorconfig"]
   workflow_dispatch:
 
 permissions:

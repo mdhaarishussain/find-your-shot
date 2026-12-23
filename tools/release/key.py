@@ -14,7 +14,7 @@ from cryptography.x509.oid import NameOID
 
 ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551      # of the curve P-256
 phrase = " ".join(os.environ.get("SIGNING_PHRASE", "").split())
-if len(phrase) < 24: sys.exit("The secret SIGNING_PHRASE is missing or shorter than 24 characters. See docs/releasing.md.")
+if len(phrase) < 24: sys.exit("The secret SIGNING_PHRASE is missing or shorter than 24 characters. See .github/RELEASING.md.")
 seed = hashlib.scrypt(phrase.encode(), salt=b"find-your-shot signing key 1", n=2 ** 17, r=8, p=1, maxmem=2 ** 28, dklen=48)
 key = ec.derive_private_key(int.from_bytes(seed, "big") % (ORDER - 1) + 1, ec.SECP256R1())
 name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Find Your Shot")]); day = datetime.datetime(2026, 12, 23)
