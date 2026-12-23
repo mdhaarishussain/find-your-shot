@@ -20,8 +20,10 @@ You look at a scene and you can tell there's a picture in it, but not quite wher
 Point your phone at the whole scene and tap once. A frame appears around the best photo in it and stays pinned there while you turn and zoom. When it fits, the phone buzzes and you take it.
 
 <p align="center">
-  <img src="docs/readme/screens.webp" width="860" alt="Three screens of the app. The first asks you to point at the whole scene. The second has a frame around a golden tree in a meadow. The third offers another idea for a canal in Venice.">
+  <img src="docs/readme/finding.webp" width="300" alt="The app in use. Someone taps Find the shot in front of a misty meadow. A frame appears around a golden tree on the right. The app says Turn right, then A touch up, and the frame moves to the middle until the app says That's it. The photo of the tree is taken and saved.">
 </p>
+
+<p align="center"><sub>The real app on a virtual phone, without internet. The turning is sped up.</sub></p>
 
 ## What it does
 
@@ -30,6 +32,10 @@ Point your phone at the whole scene and tap once. A frame appears around the bes
 - **Takes only what is inside the frame**, cut from the full-size photo. It works even if you don't move at all.
 - **Tells you why** it chose the frame, in a line you can learn from.
 - **Says so** when nothing in the scene stands out, and still shows its best try.
+
+<p align="center">
+  <img src="docs/readme/screens.webp" width="860" alt="Three screens of the app. The first asks you to point at the whole scene. The second has a frame around a golden tree in a meadow. The third offers another idea for a canal in Venice.">
+</p>
 
 ## Install it
 
@@ -53,7 +59,7 @@ It needs Android 10 or later.
 ### What leaves your phone
 
 - **Without a key:** nothing.
-- **With a key:** each scan sends one small copy of the picture, about 900 pixels on its longer side, straight to Anthropic or Google. Nothing passes through a server of mine, because there isn't one. What they do with it is up to their terms, and on Gemini's free tier Google may use it to improve its products.
+- **With a key:** each scan sends one small copy of the picture, about 900 pixels on its longer side, straight to Anthropic or Google. Nothing passes through a server of mine, because there isn't one. What they do with it is up to their terms, and on Gemini's free tier Google may use it to improve its products. Read those terms before you make a key. Google's, for example, are for people of 18 and over.
 - **Your key** is kept encrypted on the phone. There is no key in this repository or in the app.
 
 There are no ads, no tracking and no sign-in.
