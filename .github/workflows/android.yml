@@ -1,12 +1,12 @@
 name: Build and try
 
 # Builds the app and runs the core tests, then uses the same file on a phone in the cloud that is set up like a budget Samsung
-# (720 x 1600, 4 GB of memory, Android 13), with a camera that a script can turn. The files are test builds. They go to a draft
-# release, which only people who can write to this repository can see. Nothing is released to the public here.
+# (720 x 1600, 4 GB of memory, Android 13), with a camera that a script can turn. The app itself is never left behind as a
+# download: it passes from job to job in the cache and is removed at the end. Only the test phones' screens and logs are kept.
 on:
   push:
     branches: ["**"]
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 permissions:
@@ -45,12 +45,10 @@ jobs:
           ./gradlew :app:assembleRelease --console=plain
           cp app/build/outputs/apk/release/app-release.apk find-your-shot-test.apk
           ls -la find-your-shot-test.apk; sha256sum find-your-shot-test.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/cache/save@v4
         with:
-          name: test-build
           path: find-your-shot-test.apk
-          retention-days: 3
-          compression-level: 0
+          key: app-${{ github.run_id }}-${{ github.run_attempt }}
 
   phone:
     needs: build
@@ -68,9 +66,11 @@ jobs:
           - { name: rough, android: 33, camera: virtualscene, parts: gone careless }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache/restore@v4
         with:
-          name: test-build
+          path: find-your-shot-test.apk
+          key: app-${{ github.run_id }}-${{ github.run_attempt }}
+          fail-on-cache-miss: true
       - name: Fast virtual machine
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -97,22 +97,17 @@ jobs:
           path: lab-out
           retention-days: 3
 
-  keep:
+  tidy:
     needs: [build, phone]
-    if: always() && needs.build.result == 'success'
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write
+      actions: write
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: got
-      - name: Put both files in the draft
+      - name: Remove the app from the cache
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          (cd got && tar czf ../what-was-seen.tgz seen-*) || true
-          gh release view test-build > /dev/null 2>&1 || gh release create test-build --draft --prerelease --title "Test build (draft)" --notes "Built and tried by the workflow. Not a public release."
-          gh release upload test-build got/test-build/find-your-shot-test.apk what-was-seen.tgz --clobber
+          gh cache list --key "app-${{ github.run_id }}-" --json id --jq '.[].id' | xargs -r -n 1 gh cache delete
