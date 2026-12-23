@@ -161,7 +161,7 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
         val turn = image.imageInfo.rotationDegrees
         val grey = Upright.small(bytes, p.rowStride, p.pixelStride, c.left, c.top, c.width(), c.height(), turn, W, H)
         if (scanNext) {
-            scanNext = false; val r = rig ?: return
+            scanNext = false; heldAt = now; val r = rig ?: return
             val scan = upright(image)
             tracker = Tracker(grey, W, H, Math.toDegrees(2 * atan(tan(Math.toRadians(r.view) / 2) / max(.3f, scanZoom))))
             viewModelScope.launch { if (stage !is Stage.Looking) { tracker = null; return@launch }; job?.cancel(); job = launch { scanned(scan) } }
