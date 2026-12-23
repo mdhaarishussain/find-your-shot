@@ -20,7 +20,7 @@ private val colours = darkColorScheme(
     secondary = Color(0xFFD3D1C4), onSecondary = Color(0xFF2B2B22), secondaryContainer = Color(0xFF2E2F29), onSecondaryContainer = Color(0xFFEDEBDF),
     background = Night, onBackground = Color(0xFFEDEBE3), surface = Night, onSurface = Color(0xFFEDEBE3), onSurfaceVariant = Color(0xFFB9B7AC),
     surfaceVariant = Color(0xFF2E2F29), surfaceContainerLowest = Color(0xFF0B0C0A), surfaceContainerLow = Color(0xFF191A16), surfaceContainer = Color(0xFF1E1F1B), surfaceContainerHigh = Color(0xFF282923), surfaceContainerHighest = Color(0xFF33342E),
-    outline = Color(0xFF8B8A80), outlineVariant = Color(0xFF3E3F38), error = Color(0xFFFFB4A8),
+    outline = Color(0xFF8B8A80), outlineVariant = Color(0xFF3E3F38), error = Color(0xFFFFB4A8), inverseSurface = Color(0xFF33342E), inverseOnSurface = Color(0xFFEDEBE3), inversePrimary = Marker,
 )
 
 private val type = Typography().run {

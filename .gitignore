@@ -11,6 +11,5 @@ build/
 *.jks
 __pycache__/
 /lab-out/
-/pano/
 # fetched and converted by tools/models/convert.py
 /app/src/main/assets/models/

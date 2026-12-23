@@ -61,7 +61,7 @@ def camera():
         d(text="Find the shot").click(timeout=20); t = time.time(); time.sleep(.5); shot(f"scan{i}-looking"); ok = d(text="Another idea").exists(timeout=25); note(ok, f"scan {i + 1}: a frame after {time.time() - t:.1f} s"); time.sleep(1); shot(f"scan{i}-frame")
         if i == 1: tap("Another idea"); time.sleep(1); shot("scan1-second-idea")
         if steer: note(follow(f"scan{i}"), f"scan {i + 1}: following the words leads to \"That's it\""); shot(f"scan{i}-fits")
-        before = len(saved()); d(description="Take the photo").click(); note(has("Saved to your photos", 20), f"scan {i + 1}: the photo is taken and saved"); time.sleep(1); shot(f"scan{i}-taken"); note(len(saved()) == before + 1, "one new file"); tap("Take another"); time.sleep(2)
+        before = len(saved()); d(description="Take the photo").click(); note(has("Saved to your photos", 20), f"scan {i + 1}: the photo is taken and saved"); note(True, f"scan {i + 1}: " + ("the camera lost its photo, so the live picture was kept" if has("smaller live picture", 1.5) else "it is the camera's full-size photo")); time.sleep(1); shot(f"scan{i}-taken"); note(len(saved()) == before + 1, "one new file"); tap("Take another"); time.sleep(2)
 
 # 3. what happens when the scene disappears
 def gone():

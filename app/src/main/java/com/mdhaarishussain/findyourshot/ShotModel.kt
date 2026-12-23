@@ -124,6 +124,8 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
     @Volatile private var guide: Guide? = null
     @Volatile private var scanZoom = 1f
     @Volatile private var jumped = false
+    /** When the zoom was last asked to move for the pinned frame. */
+    @Volatile private var askedAt = 0L
     private var zoomBefore = 1f
     private var buzzed = false
     var trackMs by mutableStateOf(0f); private set
@@ -169,14 +171,16 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
         missing = !ok; if (t.misses() > 60) lost = true else if (ok) lost = false
         val g = guide ?: return
         if (!ok) return
-        val r = rig ?: return; val l = g.look(t, r.zoom >= r.most * .98f); look = l
+        val r = rig ?: return
+        // Some cameras accept a zoom and never show it. When nothing more is asked of the zoom and the picture has stopped changing, the frame counts as it is: the photo is cut out of the picture anyway.
+        val l = g.look(t, r.zoom >= r.most * .98f || now - max(r.zoomedAt, askedAt) > 1500); look = l
         if (l.fits && !buzzed) { buzzed = true; onFit() }
         if (!l.fits && abs(l.right) + abs(l.down) > .4) buzzed = false
         if (l.inView && !l.fits && !busy && guide === g) {
             // Aim from the zoom that this picture really had, since the camera is always a few pictures behind the last request.
             val aim = (scanZoom * t.zoom() * l.zoomBy).toFloat().coerceIn(minOf(scanZoom, r.most), r.most)
-            if (abs(aim / r.zoom - 1) > .02f) r.zoomTo(r.zoom * (aim / r.zoom).coerceIn(.96f, 1.035f))
-        }
+            if (abs(aim / r.zoom - 1) > .02f) { askedAt = now; r.zoomTo(r.zoom * (aim / r.zoom).coerceIn(.96f, 1.035f)) }
+        } else if (!l.fits) askedAt = now
     }
 
     private suspend fun scanned(scan: Bitmap) {
@@ -187,7 +191,7 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun show(f: Found, index: Int) {
-        buzzed = false; look = null; stage = Stage.Guiding(f, index)
+        buzzed = false; look = null; askedAt = SystemClock.elapsedRealtime(); stage = Stage.Guiding(f, index)
         val s = W.toDouble() / f.w; guide = Guide(f.ideas[index].frame.scaled(s, H.toDouble() / f.h), W, H)
     }
 
@@ -226,8 +230,8 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
         if (busy) return
         val l = look; val framed = stage is Stage.Guiding && l != null && !lost && l.inView
         if (stage is Stage.Ready) zoomBefore = r.zoom
-        // The photo is taken at the zoom last asked for, which can be a little ahead of the picture that the frame was drawn on.
-        val t = tracker; val k = if (framed && t != null) r.zoom / (scanZoom * t.zoom()) else 1.0
+        // While the zoom is still moving, the photo is taken at the zoom last asked for, a little ahead of the picture that the frame was drawn on.
+        val t = tracker; val k = if (framed && t != null && SystemClock.elapsedRealtime() - r.zoomedAt < 700) r.zoom / (scanZoom * t.zoom()) else 1.0; val seen = if (framed) l!!.part else Box(0.0, 0.0, 1.0, 1.0)
         val part = if (framed) l!!.part.let { Box(.5 + (it.x0 - .5) * k, .5 + (it.y0 - .5) * k, .5 + (it.x1 - .5) * k, .5 + (it.y1 - .5) * k) } else Box(0.0, 0.0, 1.0, 1.0); val quarter = if (framed) l!!.quarter else 0
         val mine = shots.incrementAndGet(); busy = true; spare = null; spareNext = true
         // A camera can lose a photo without a word. Then the live picture from the same moment is kept, and the camera is started again.
@@ -235,7 +239,7 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
             delay(7000); if (!shots.compareAndSet(mine, mine + 1)) return@launch
             Log.w(TAG, "no photo came"); val live = spare; spare = null; spareNext = false; restarts++
             if (live == null) { busy = false; message = "The camera didn't give a photo. I've restarted it, so try again."; return@launch }
-            keep { val cut = Pictures.cut(live, part, quarter); if (framed && settings.keepWhole) Pictures.saveWhole(app, Pictures.jpeg(live)); cut }
+            keep { val cut = Pictures.cut(live, seen, quarter); if (framed && settings.keepWhole) Pictures.saveWhole(app, Pictures.jpeg(live)); cut }
             message = "The camera didn't give its full photo, so I kept the smaller live picture."
         }
         r.capture.takePicture(executor, object : ImageCapture.OnImageCapturedCallback() {

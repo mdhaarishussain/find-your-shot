@@ -75,7 +75,7 @@ private fun Home(m: ShotModel = viewModel()) {
         }
         if (choosing) ChooseSheet(onClose = { choosing = false }, onGallery = { choosing = false; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, onSample = { choosing = false; m.openSample(it) })
         if (settings) SettingsScreen(m) { settings = false }
-        SnackbarHost(bar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(8.dp))
+        SnackbarHost(bar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 104.dp))
     }
     BackHandler(enabled = settings || m.opened != null || m.stage !is Stage.Ready) {
         when {

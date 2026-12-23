@@ -61,9 +61,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: photos, parts: photos settings }
-          - { name: camera, parts: camera }
-          - { name: rough, parts: gone careless }
+          - { name: photos, android: 33, camera: virtualscene, parts: photos settings }
+          - { name: camera, android: 33, camera: virtualscene, parts: camera }
+          - { name: newer, android: 35, camera: virtualscene, parts: camera gone }
+          - { name: full-photo, android: 33, camera: emulated, parts: camera settings }
+          - { name: rough, android: 33, camera: virtualscene, parts: gone careless }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -73,28 +75,21 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: A camera that a script can turn
+      - name: Tools
         run: |
-          mkdir -p lab-out pano
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq linux-modules-extra-$(uname -r) linux-headers-$(uname -r) v4l2loopback-dkms v4l-utils > lab-out/apt.log 2>&1 || tail -20 lab-out/apt.log
-          sudo modprobe v4l2loopback video_nr=10 card_label=scene exclusive_caps=0 || true
-          ls -la /dev/video* || echo "no loopback camera on this machine"
-          sudo chmod 666 /dev/video* || true
-          pip install -q numpy opencv-python-headless uiautomator2
-          # Panoramas by Poly Haven, CC0, from a fixed copy in the three.js project
-          for f in spruit_sunrise_4k.hdr.jpg san_giuseppe_bridge_2k.hdr; do curl -sSfL -o pano/$f https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/textures/equirectangular/$f; done
+          mkdir -p lab-out
+          pip install -q uiautomator2 grpcio grpcio-tools
       - name: The phone
         run: |
           export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"; echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
-          sdkmanager --install "emulator" "platform-tools" "system-images;android-33;google_apis;x86_64" > lab-out/sdk.log 2>&1 || tail -20 lab-out/sdk.log
-          echo no | avdmanager create avd -n m32 -k "system-images;android-33;google_apis;x86_64" --force
+          sdkmanager --install "emulator" "platform-tools" "system-images;android-${{ matrix.android }};google_apis;x86_64" > lab-out/sdk.log 2>&1 || tail -20 lab-out/sdk.log
+          echo no | avdmanager create avd -n m32 -k "system-images;android-${{ matrix.android }};google_apis;x86_64" --force
           printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=300\nhw.ramSize=4096\nhw.cpu.ncore=4\nhw.keyboard=yes\nhw.gpu.enabled=yes\nhw.gpu.mode=swiftshader_indirect\nhw.camera.front=none\ndisk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/m32.avd/config.ini"
       - name: Use the app
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
-          bash tools/lab/run.sh find-your-shot-test.apk ${{ matrix.parts }}
+          bash tools/lab/run.sh find-your-shot-test.apk ${{ matrix.camera }} ${{ matrix.parts }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
