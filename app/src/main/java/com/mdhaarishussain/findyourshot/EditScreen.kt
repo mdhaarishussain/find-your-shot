@@ -317,10 +317,14 @@ private fun More(m: EditModel) {
 }
 
 @Composable
-private fun Tabs(on: Tab, pick: (Tab) -> Unit) = Row(Modifier.fillMaxWidth().height(60.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-    Tab.entries.forEach { t ->
-        val ink = if (t == on) Marker else MaterialTheme.colorScheme.onSurfaceVariant
-        Column(Modifier.widthIn(min = 56.dp).fillMaxHeight().clip(MaterialTheme.shapes.medium).clickable(role = Role.Tab) { pick(t) }.semantics { selected = t == on }.padding(horizontal = 4.dp), Arrangement.Center, Alignment.CenterHorizontally) { Icon(painterResource(t.icon), null, Modifier.size(23.dp), tint = ink); Spacer(Modifier.height(3.dp)); Text(t.label, color = ink, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+private fun Tabs(on: Tab, pick: (Tab) -> Unit) {
+    // The chosen tool moves to the middle, so that the ones to its right come into sight.
+    val along = rememberScrollState(); LaunchedEffect(on, along.maxValue) { if (along.maxValue in 1 until Int.MAX_VALUE) { val wide = (along.maxValue + along.viewportSize).toFloat() / Tab.entries.size; along.animateScrollTo(((on.ordinal + .5f) * wide - along.viewportSize / 2f).roundToInt().coerceIn(0, along.maxValue)) } }
+    Row(Modifier.fillMaxWidth().height(60.dp).horizontalScroll(along).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Tab.entries.forEach { t ->
+            val ink = if (t == on) Marker else MaterialTheme.colorScheme.onSurfaceVariant
+            Column(Modifier.widthIn(min = 56.dp).fillMaxHeight().clip(MaterialTheme.shapes.medium).clickable(role = Role.Tab) { pick(t) }.semantics { selected = t == on }.padding(horizontal = 4.dp), Arrangement.Center, Alignment.CenterHorizontally) { Icon(painterResource(t.icon), null, Modifier.size(23.dp), tint = ink); Spacer(Modifier.height(3.dp)); Text(t.label, color = ink, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+        }
     }
 }
 

@@ -199,7 +199,7 @@ public final class Finishes {
         if (s.sky > .55f) {
             float[] row = new float[h]; for (int y = 0; y < h; y++) { double v = 0; for (int x = 0; x < w; x++) v += soft[y * w + x]; row[y] = (float) (v / w); }
             int d = Math.max(3, h / 12), at = -1; float most = .13f; for (int y = h / 4; y < h * 7 / 8 && y + d < h; y++) { float v = row[y - d] - row[y + d]; if (v <= most) continue; int all = 0; for (int x = 0; x < w; x++) if (soft[(y - d) * w + x] - soft[(y + d) * w + x] > .05f) all++; if (all > w * .8) { most = v; at = y; } }
-            if (at > 0) {
+            if (at > 0 && open(s, at, d)) {
                 int up = Math.max(0, at - d), best = 0; double v = -1; for (int x = 0; x < w; x++) if (soft[up * w + x] > v) { v = soft[up * w + x]; best = x; }
                 o.horizon = true; o.x = (best + .5f) / w * .6f + .2f; o.y = (up + .5f) / h; o.rx = .52f * w / Math.max(w, h); o.ry = .10f; return o;
             }
@@ -209,6 +209,14 @@ public final class Finishes {
         if (k < 4 || k / s.n > .2) return null;
         x /= k; y /= k; double sx = Math.sqrt(Math.max(0, xx / k - x * x)), sy = Math.sqrt(Math.max(0, yy / k - y * y)), side = Math.max(w, h); if (Math.max(sx, sy) > side * .19) return null;               // light from everywhere has no place of its own
         o.x = (float) (x / w); o.y = (float) (y / h); o.rx = (float) Math.min(.4, .10 + 2.6 * sx / side); o.ry = (float) Math.min(.4, .10 + 2.6 * sy / side); o.lamp = top > .78f && k / s.n < .08 && s.at(.5) < .42f && top - s.at(.5) > .42f; return o;
+    }
+
+    /** Whether it is sky down to that row: nothing dark starts before it in most columns, and it looks like a sky and not like a wall. */
+    private static boolean open(Seen s, int at, int d) {
+        float[] l = Maps.box(s.light, s.w, s.h, 1); int free = 0, sky = 0, all = 0, who = 0;
+        for (int x = 0; x < s.w; x++) { int y = 3; while (y < s.h - 1 && l[y * s.w + x] > l[(y - 3) * s.w + x] - .13f) y++; if (Math.abs(y - at) <= d * 1.5) free++; if (s.box != null && (x + .5) / s.w > s.box.x0 && (x + .5) / s.w < s.box.x1 && (at + .5) / s.h > s.box.y0 && (at + .5) / s.h < s.box.y1) who++; }
+        for (int y = 0; y < at - d / 2; y++) for (int x = 0; x < s.w; x++) { int i = y * s.w + x; all++; if (s.hue[i] > 205 && s.hue[i] < 285 && s.strong[i] > .02f && s.light[i] > .3f || s.light[i] > .78f || s.glow > 0 && s.light[i] > .28f && s.strong[i] > .04f || s.strong[i] < .03f && s.light[i] > .5f) sky++; }
+        return free > s.w * .55 && sky > all * .75 && who < s.w * .5;
     }
 
     /** Lights the photo the way a stage is lit: who it is about gets lighter, what is around it steps back, and the light in it glows. Null when there is nothing to light by itself. */

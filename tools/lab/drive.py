@@ -126,12 +126,18 @@ def finish():
 
 # 5b. one part of the photo by itself, and small repairs
 def tool(name):
-    """Opens a tool. On a narrow screen the last ones lie further to the right."""
-    for _ in range(3):
+    """Opens a tool. The row under the photo holds more of them than a narrow screen can show."""
+    for way in (0, 1, 1, -1, -1, -1):
+        if way:
+            r = next((d(text=t)[-1].info["bounds"] for t in ("Looks", "Spots", "Light", "Print") if d(text=t).exists), None)
+            if not r: break
+            y = (r["top"] + r["bottom"]) // 2; w = d.info["displayWidth"]; d.swipe(w * (.5 + .3 * way), y, w * (.5 - .3 * way), y, .35); time.sleep(.7)
         e = d(text=name)
-        if e.exists(timeout=1.5): e.click(); time.sleep(.8); return True
-        r = d(text="Looks").info["bounds"] if d(text="Looks").exists else {"left": 300, "right": 400, "top": 0, "bottom": 0}; y = (r["top"] + r["bottom"]) // 2; d.swipe(d.info["displayWidth"] * .8, y, d.info["displayWidth"] * .2, y, .3); time.sleep(.6)
+        if e.exists(timeout=1.2): e[-1].click(); time.sleep(1); return True
     return False
+def down():
+    """Moves the sliders under the photo up, to reach the lower ones."""
+    w, h = d.info["displayWidth"], d.info["displayHeight"]; r = d(text="Glow")[-1].info["bounds"] if d(text="Glow").exists else {"top": h * .92}; y = r["top"]; d.swipe(w * .3, y - h * .055, w * .3, y - h * .30, .4); time.sleep(.8)
 def pick(name):
     """Taps a choice in the row under the photo, further to the right if need be."""
     for _ in range(3):
@@ -154,7 +160,7 @@ def spots():
 # 5c. what isn't saved yet: stopped by the phone, another photo arriving; and a photo that isn't a JPEG and lies on its side
 def hand_over(path, kind):
     """Puts a photo on the phone and lets "another app" open it with this one."""
-    name = os.path.basename(path); subprocess.run(["adb", "push", path, "/sdcard/Pictures/"], capture_output=True); sh("content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(2)
+    name = os.path.basename(path); subprocess.run(["adb", "push", path, "/sdcard/Pictures/"], capture_output=True); sh("content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); sh("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file:///sdcard/Pictures/" + os.path.basename(path)); time.sleep(3)
     i = re.search(r"_id=(\d+), _display_name=" + re.escape(name), sh("content", "query", "--uri", "content://media/external/images/media", "--projection", "_id:_display_name")); note(bool(i), f"{name} is on the phone")
     if i: sh("am", "start", "-a", "android.intent.action.EDIT", "-t", kind, "-d", f"content://media/external/images/media/{i.group(1)}", "--grant-read-uri-permission", "-n", ACT)
     return bool(i)
@@ -193,9 +199,9 @@ def reels():
             if len(seen) > 1 and t == seen[0]: break
             tap("Another idea"); time.sleep(1.2)
         note(len(set(seen)) >= 4, f"{name}: ideas {seen}")
-    tap("All tools"); time.sleep(.6); note(tool("Glow"), "the glow is there"); time.sleep(.6); shot("glow-start"); look = view(); note(bar("Glow", .55), "it can be turned up"); time.sleep(2); shot("glow-on"); note(view() != look, "and the photo shows it"); look = view(); d.swipe_ext("up", .3); time.sleep(.6); bar("Streaks", .7); time.sleep(2.5); shot("glow-streaks"); note(view() != look, "streaks show too")
+    tap("All tools"); time.sleep(.6); note(tool("Glow"), "the glow is there"); time.sleep(.6); shot("glow-start"); look = view(); note(bar("Glow", .55), "it can be turned up"); time.sleep(2); shot("glow-on"); note(view() != look, "and the photo shows it"); look = view(); down(); note(bar("Streaks", .7), "streaks can be turned up"); time.sleep(2.5); shot("glow-streaks"); note(view() != look, "streaks show too")
     note(tool("Spots"), "the spots are there"); time.sleep(1.5); shot("spots-of-idea"); tool("Looks"); time.sleep(2); shot("looks-new")
-    if tool("Colour"): tap("One colour"); time.sleep(.6); d.swipe_ext("up", .3); time.sleep(.6); note(tap("Keep only"), "one colour can stay alone"); time.sleep(1.5); shot("one-colour"); tap("Bring the other colours back"); time.sleep(.6)
+    if tool("Colour"): tap("One colour"); time.sleep(.6); down(); note(tap("Keep only"), "one colour can stay alone"); time.sleep(1.5); shot("one-colour"); tap("Bring the other colours back"); time.sleep(.6)
     note(tool("Print"), "the paper is there"); tap("Card"); time.sleep(1); note(tap("Date in the corner", 3), "and the date"); time.sleep(1.2); shot("print-card"); tap("Black paper"); time.sleep(1); shot("print-black"); tap("White paper"); time.sleep(.6)
     before = len(saved()); d(text="Save").click(); note(has("Saved as a copy", 60) and len(saved()) == before + 1, "a copy with glow, streaks, paper and date is saved"); shot("reels-saved"); i = newest("card.jpg").convert("RGB"); c = [i.getpixel(p) for p in ((3, 3), (i.width - 4, 3), (3, i.height - 4), (i.width - 4, i.height - 4))]; note(all(min(x) > 235 for x in c), f"white paper all around, {i.size}"); tap("Done"); time.sleep(1)
 IDEAS = {"Keep it dark", "Let it glow", "Clear the air", "Let in some light", "Truer colours", "More depth", "Calm the bright parts", "Wake the colours", "A light touch", "Light on each part", "Light up the night", "Full colour", "Low sun", "Soft and bright", "Strong shapes", "Cool and quiet", "Black and white", "Light on the cat"}
@@ -208,7 +214,9 @@ def film():
         if d(text="Silver").exists(timeout=1): break
         b = d(text="None").info["bounds"] if d(text="None").exists else None; y = (b["top"] + b["bottom"]) // 2 if b else y0; y0 = y; w = d.info["displayWidth"]; d.swipe(w * .8, y, w * .25, y, .3); time.sleep(.6)
     d(text="Silver").click(); time.sleep(2.5); shot("film-silver"); now = grey(middle()); note(now < 4 if new else abs(now - was) < 12, f"the camera's picture turns black and white where the phone can show it (colour {was:.0f}, then {now:.0f})")
-    d(description="Brightness").click(); time.sleep(.8); e = d(description="Brightness", className="android.widget.SeekBar"); shot("film-light"); before = len(saved()); d(description="Take the photo").click(); note(has("Saved to your photos", 25), "a photo is taken"); time.sleep(1); shot("film-taken"); note(has("in the look Silver", 3) and len(saved()) == before + 2, "it is saved twice, as it was and in the look")
+    light = d(description="Brightness").exists(timeout=2); note(light or not new, "the brightness can be set where the camera allows it")
+    if light: d(description="Brightness").click(); time.sleep(.8); was = view(); bar("Brightness", -.4); time.sleep(1.5); shot("film-light"); note(view() != was, "and the picture gets darker")
+    before = len(saved()); d(description="Take the photo").click(); note(has("Saved to your photos", 25), "a photo is taken"); time.sleep(1); shot("film-taken"); note(has("in the look Silver", 3) and len(saved()) == before + 2, "it is saved twice, as it was and in the look")
     c = grey(newest("film.jpg")); note(c < 6, f"the copy is in the look (colour {c:.0f})"); tap("Finish it"); note(ready(40), "and it can be finished"); time.sleep(1); shot("film-finish"); note(grey(middle()) < 6, "with the look still on"); d.press("back"); time.sleep(.6); tap("Leave without saving", 2); time.sleep(1); tap("Take another", 3); time.sleep(1); d(descriptionStartsWith="Look:").click(); time.sleep(.6)
     for _ in range(8):
         if d(text="None").exists(timeout=1): break
