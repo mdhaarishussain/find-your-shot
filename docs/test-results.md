@@ -92,6 +92,10 @@ too. It stops the app halfway and checks that the unsaved finish is still there,
 HEIC photo that lies on its side. A photo of 50 million pixels was saved at full size in 12 to 28
 seconds there, depending on the computer behind the virtual phone, with the app never using more
 than 300 MB of memory.
+The newer tools were tried the same way, on Android 10 too: glow, one colour, border and date, and a
+look in the camera. On the virtual phone with Android 10 the picture stood still when the first photo
+was opened, and moved again after leaving the app and coming back. We don't know whether real phones
+do that.
 The results of the latest run are under [Actions](https://github.com/mdhaarishussain/find-your-shot/actions/workflows/android.yml).
 
 ## What hasn't been measured

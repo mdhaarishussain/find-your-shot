@@ -264,9 +264,9 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
     /** @param more the whole photo with the cut in it, for finishing, or null to finish the saved one @param live whether it comes from the camera, which may be set to a look */
     private fun keep(more: () -> ToFinish?, live: Boolean = true, make: () -> Bitmap) {
         viewModelScope.launch {
-            busy = true
+            busy = true; var safe = false
             try {
-                val (b, uri) = withContext(Dispatchers.IO) { val b = make(); b to Pictures.save(app, b) }; val f = withContext(Dispatchers.IO) { runCatching(more).getOrNull() } ?: ToFinish(uri); val small = withContext(Dispatchers.Default) { Pictures.scaled(b, 1600) }
+                val (b, uri) = withContext(Dispatchers.IO) { val b = make(); b to Pictures.save(app, b) }; safe = true; val f = withContext(Dispatchers.IO) { runCatching(more).getOrNull() } ?: ToFinish(uri); val small = withContext(Dispatchers.Default) { Pictures.scaled(b, 1600) }
                 // Seen through a look, the photo is saved twice: as it was, and the way it looked.
                 val id = if (live) film else null; val table = if (id == null) null else withContext(Dispatchers.Default) { looks.cube(id) }; val name = id?.let(::filmName)
                 val second = if (table == null || name == null) null else withContext(Dispatchers.IO) { runCatching { Pictures.saveThrough(app, b, table, name) }.onFailure { Log.e(TAG, "look", it) }.getOrNull() }
@@ -274,9 +274,9 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
                 if (table != null && second == null) message = "The photo is saved, but there was no room for the copy in $name."
                 clearFrame(); lastShot = second ?: uri; stage = Stage.Taken(seen, second ?: uri, if (table == null) f else ToFinish(f.photo, f.turn, f.shape, own = f.own, look = id), if (second == null) null else name)
             } catch (e: Exception) {
-                Log.e(TAG, "keep", e); message = "The photo wasn't saved: ${e.message ?: "no reason given"}"
+                Log.e(TAG, "keep", e); message = if (safe) "The photo is saved, but it can't be shown here." else "The photo wasn't saved: ${e.message ?: "no reason given"}"
             } catch (e: OutOfMemoryError) {
-                message = "The photo was too big for this phone's memory."
+                message = if (safe) "The photo is saved, but it's too big for this phone's memory to be shown here." else "The photo was too big for this phone's memory."
             } finally {
                 busy = false
             }

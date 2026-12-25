@@ -108,8 +108,7 @@ fun CameraScreen(m: ShotModel, loaded: List<String>, onSettings: () -> Unit, onP
         try { m.rig?.stop(); m.rig = null; rig = null; m.cameraTrouble = null; rig = Rig.start(context, owner, view, m::frame).also { m.rig = it; m.cameraSeen = it.describe() } } catch (e: CancellationException) { throw e } catch (e: Exception) { android.util.Log.e(ShotModel.TAG, "camera", e); m.cameraTrouble = e.message ?: e.javaClass.simpleName }
     }
     DisposableEffect(owner) { onDispose { m.rig?.stop(); m.rig = null; if (m.opened == null) m.startOver() } }
-    // The camera goes back to no zoom while the app is hidden.
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { m.rig?.let { it.zoomTo(it.zoom) } }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { m.rig?.again() }
 
     // The look lies over the moving picture only. The photo itself is taken without it, and a second copy gets it.
     LaunchedEffect(m.film) { LiveLook.over(view, m.film?.let { withContext(Dispatchers.Default) { m.looks.cube(it) } }) }
@@ -186,7 +185,7 @@ private enum class Under { Nothing, Looks, Light }
 /** What can be set before the photo is taken: the look, the zoom and the brightness. */
 @Composable
 private fun Dials(m: ShotModel, r: Rig, loaded: List<String>, now: Float, modifier: Modifier, zoom: (Float) -> Unit) = Column(modifier.fillMaxWidth().padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
-    var open by rememberSaveable { mutableStateOf(Under.Nothing) }; var stops by remember(r) { mutableStateOf(0f) }
+    var open by rememberSaveable { mutableStateOf(Under.Nothing) }; var stops by remember(r) { mutableStateOf(r.stops) }
     when (open) {
         Under.Looks -> { val all = remember(loaded) { listOf<String?>(null) + loaded + Looks.ALL.map { it.id } }; Pills(all.map { if (it == null) "None" else filmName(it) }, all.indexOf(m.film), { m.useFilm(all[it]) }) }
         Under.Light -> Bar("Brightness", stops, { stops = it; r.lightTo(it) }, {}, from = r.darkest, to = r.brightest, says = { (if (it > .04f) "+" else if (it < -.04f) "\u2212" else "") + "%.1f".format(java.util.Locale.ROOT, kotlin.math.abs(it)) })

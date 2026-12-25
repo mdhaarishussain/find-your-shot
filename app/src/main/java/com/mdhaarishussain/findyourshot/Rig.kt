@@ -60,8 +60,13 @@ class Rig private constructor(private val camera: Camera, val capture: ImageCapt
     /** How far the camera can be told to go darker and brighter than it thinks right, in stops, and no further than is of use. Both 0 when it can't. */
     val darkest = (bright.exposureCompensationRange.lower * step).coerceIn(-2f, 0f); val brightest = (bright.exposureCompensationRange.upper * step).coerceIn(0f, 2f)
     private var asked = 0
-    /** It stays that way until the camera starts again. */
-    fun lightTo(stops: Float) { if (step <= 0) return; val i = (stops.coerceIn(darkest, brightest) / step).roundToInt(); if (i != asked) { asked = i; runCatching { camera.cameraControl.setExposureCompensationIndex(i) } } }
+    /** How much darker or brighter it was last told to be, in stops. */
+    var stops = 0f; private set
+    fun lightTo(s: Float) { if (step <= 0) return; stops = s.coerceIn(darkest, brightest); val i = (stops / step).roundToInt(); if (i != asked) { asked = i; light() } }
+    private fun light() { runCatching { camera.cameraControl.setExposureCompensationIndex(asked) } }
+
+    /** Asks for the zoom and the brightness once more, because the camera forgets both while the app is hidden. */
+    fun again() { zoomTo(zoom); if (asked != 0) main.post { light() } }
 
     fun focus(x: Float, y: Float) { runCatching { camera.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(preview.meteringPointFactory.createPoint(x, y)).build()) } }
 

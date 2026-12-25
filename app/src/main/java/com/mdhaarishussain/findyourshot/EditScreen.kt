@@ -382,7 +382,7 @@ private fun ColourPanel(m: EditModel, hold: (String?) -> Unit) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Edit.BANDS.forEachIndexed { i, n -> Dot(Color(Colour.show(if (i == 2) .86 else .7, .16, Edit.BAND_AT[i])), i == band, m.edit.bands[i].any { it != 0f }, n) { band = i } } }
                 val ink = Color(Colour.show(.78, .13, Edit.BAND_AT[band]))
                 listOf("Hue", "Strength", "Brightness").forEachIndexed { k, n -> Bar("${Edit.BANDS[band]}: ${n.lowercase()}", m.edit.bands[band][k], { v -> m.change { it.bands[band][k] = v.roundToInt().toFloat() } }, m::settle, tint = ink) }
-                val only = m.edit.only() == band; Pills(listOf(if (only) "Bring the other colours back" else "Keep only ${Edit.BANDS[band].lowercase()}"), if (only) 0 else -1, { m.change { it.only(band) }; m.settle() })
+                val only = m.edit.only() == band; Pills(listOf(if (only) "Bring the other colours back" else "Keep only ${Edit.BANDS[band].lowercase()}"), if (only) 0 else -1, { m.only(band) })
             }
             else -> Row(Modifier.fillMaxSize().padding(top = 10.dp, bottom = 6.dp), Arrangement.spacedBy(14.dp)) {
                 val g = m.edit.grade[tone]; Wheel(g[0], g[1], { h, a -> m.change { it.grade[tone][0] = h; it.grade[tone][1] = a } }, m::settle, Modifier.fillMaxHeight())
@@ -439,7 +439,7 @@ private fun PrintPanel(m: EditModel) = Column(Modifier.fillMaxSize().padding(top
     Pills(PAPERS.map { it.second }, PAPERS.indexOfFirst { it.first == p.paper }, { i -> put { it.paper = PAPERS[i].first } })
     if (p.paper != Print.Paper.NONE) Pills(listOf("White paper", "Black paper"), if (p.dark) 1 else 0, { i -> put { it.dark = i == 1 } })
     if (m.taken != null) Pills(listOf("No date", "Date in the corner"), if (p.date) 1 else 0, { i -> put { it.date = i == 1 } })
-    if (p.paper == Print.Paper.NONE) Text(if (m.taken == null) "Paper goes around your photo and covers none of it. This photo doesn't say when it was taken, so it can't have a date." else "Paper goes around your photo and covers none of it. The date is the day it was taken.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    if (p.paper == Print.Paper.NONE) Text(if (m.taken == null) "Paper goes around your photo and covers none of it. This photo doesn't say when it was taken, so it can't have a date." else "Paper goes around your photo and covers none of it. The date is the day it was taken, or the day it came to this phone if the photo doesn't say.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 }
 
 /** The paper around the photo and the date in its corner, laid over the picture the way they will be saved. */
