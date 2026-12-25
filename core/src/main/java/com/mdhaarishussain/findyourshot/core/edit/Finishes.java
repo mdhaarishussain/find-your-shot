@@ -177,7 +177,7 @@ public final class Finishes {
         else if (shade > .35 && shade >= dark * .7) say(c, "Light on the " + who, was.rest > .5 ? "Everything around is bright, so the " + who + " came out dark." : "The " + who + " came out darker than the rest.");
         else if (was.haze > .35) say(c, "Clear the air", "There's haze in front of everything. This takes some of it away.");
         else if (dark > .3) say(c, "Let in some light", "The whole photo came out a little dark.");
-        else if (tint > .55) say(c, "Truer colours", "The light gave everything a " + tone(was.castA, was.castB) + " tint.");
+        else if (tint > .55) say(c, "Truer colours", "The light gave everything a tint of " + tone(was.castA, was.castB) + ".");
         else if (flat > .3) say(c, "More depth", "Dark and light lie close together here. This moves them apart.");
         else if (high > .14 && e.get(Dial.HIGHLIGHTS) < -20) say(c, "Calm the bright parts", "The brightest parts are close to plain white. This brings them down.");
         else if (pale > .035) say(c, "Wake the colours", "The colours look a little pale.");
