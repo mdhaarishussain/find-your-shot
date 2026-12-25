@@ -2,7 +2,7 @@
 import json, os, re, subprocess, sys, time
 import uiautomator2 as u2
 
-OUT = "lab-out"; PKG = "com.mdhaarishussain.findyourshot"; log = []; bad = 0
+OUT = "lab-out"; PKG = os.environ.get("APP_ID", "com.mdhaarishussain.findyourshot"); ACT = PKG + "/com.mdhaarishussain.findyourshot.MainActivity"; log = []; bad = 0
 def sh(*a): return subprocess.run(["adb", "shell", *a], capture_output=True, text=True).stdout
 def note(ok, what):
     global bad
@@ -24,17 +24,17 @@ def part(f):
     """One part of the visit. If it stops halfway, that is written down and the next part still runs from a fresh start."""
     try: f()
     except Exception as e: note(False, f"{f.__name__} stopped: {type(e).__name__} {str(e)[:140]}"); shot(f"{f.__name__}-stopped"); restart()
-def restart(): sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); d(text="Find the shot", enabled=True).exists(timeout=20); time.sleep(2)
+def restart(): sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", ACT); d(text="Find the shot", enabled=True).exists(timeout=20); time.sleep(2)
 
 # 1. first look, and a photo without the camera
 def photos():
-    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); note(has("Allow the camera", 20), "opens on the welcome page"); time.sleep(1); shot("welcome")
-    tap("Try it on a photo first"); time.sleep(1.5); shot("choose"); e = d(descriptionContains="Example: Canal"); note(e.exists(timeout=5), "examples are offered"); e.click(); t = time.time()
+    sh("am", "start", "-W", "-n", ACT); note(has("Allow the camera", 20), "opens on the welcome page"); time.sleep(1); shot("welcome")
+    note(welcome(), "a photo can be tried first"); shot("choose"); e = d(descriptionContains="Example: Canal"); note(e.exists(timeout=5), "examples are offered"); e.click(); t = time.time()
     note(has("Save this photo", 60), "finds a photo in the example"); note(True, f"example took {time.time() - t:.1f} s from tap to frame, the models loading included"); time.sleep(1); shot("canal")
     tap("Another idea"); time.sleep(1); shot("example-second"); tap("Save this photo"); note(has("Saved to your photos", 15), "saves the framed part"); time.sleep(.5); shot("example-saved"); note(len(saved()) == 1, f"the file is in the gallery folder: {saved()}")
     tap("Done"); time.sleep(1)
     for s in ("Meadow", "Coffee"):
-        tap("Try it on a photo first") or tap("Use a photo instead"); time.sleep(1); d(descriptionContains=f"Example: {s}").click(); t = time.time(); ok = has("Save this photo", 30); note(ok, f"{s}: frame after {time.time() - t:.1f} s"); time.sleep(1); shot(s.lower()); d.press("back"); time.sleep(1)
+        welcome(); example(s); t = time.time(); ok = has("Save this photo", 30); note(ok, f"{s}: frame after {time.time() - t:.1f} s"); time.sleep(1); shot(s.lower()); d.press("back"); time.sleep(1)
 
 # 2. the camera
 def pose(**k):
@@ -89,15 +89,106 @@ def settings():
     rep = [x for x in texts() if "Finder:" in x]; open(f"{OUT}/phone-check.txt", "w").write("\n".join(rep).replace("&#10;", "\n")); d.press("back"); time.sleep(1)
     d(text="Find the shot").click(); d(text="Another idea").exists(timeout=25); time.sleep(1); before = len(saved()); d(description="Take the photo").click(); has("Saved to your photos", 20); time.sleep(1); note(len(saved()) == before + 2, "with the switch on, the whole picture is kept too"); tap("Take another")
 
-# 5. hiding, coming back and careless tapping
+# 5. finishing a photo: the suggestion, the tools, comparing, saving, and opening it again
+def bar(name, by):
+    """Drags a slider by a share of its width, the way a thumb would."""
+    e = d(description=name); ok = e.exists(timeout=4)
+    if ok: b = e.info["bounds"]; y = (b["top"] + b["bottom"]) // 2; x = (b["left"] + b["right"]) // 2; w = b["right"] - b["left"]; d.swipe(x, y, int(x + w * by), y, .35); time.sleep(.6)
+    return ok
+def state(name):
+    m = re.search(r'content-desc="%s"[^>]*' % re.escape(name), d.dump_hierarchy()); return m.group(0) if m else ""
+def ready(wait=25):
+    ok = d(description="Save a copy").exists(timeout=wait); end = time.time() + wait
+    while time.time() < end and (has("Looking at the photo", .2) or has("Finding a finish", .2) or d(description="Drawing the photo").exists): time.sleep(.3)
+    return ok and time.time() < end
+def example(name):
+    """Chooses one of the app's own photos, which lie under the finishes made before."""
+    for _ in range(3):
+        e = d(descriptionContains=f"Example: {name}")
+        if e.exists(timeout=3): e.click(); return True
+        d.swipe_ext("up", .6); time.sleep(.6)
+    return False
+def welcome():
+    """Leaves the welcome page for the page where a photo is chosen. On a small screen its last button lies further down."""
+    if d(textContains="Allow the camera").exists(timeout=15) and not d(textContains="Try it on a photo first").exists: d.swipe_ext("up", .8); time.sleep(.6)
+    ok = tap("Try it on a photo first", 3) or tap("Use a photo instead", 3); time.sleep(1); return ok
+def finish():
+    sh("am", "start", "-W", "-n", ACT); time.sleep(1); welcome(); example("Meadow"); has("Save this photo", 60); tap("Save this photo"); has("Saved to your photos", 15); note(tap("Finish it"), "a photo that was just saved can be finished"); t = time.time()
+    note(ready(), "the editor opens and has a suggestion"); note(True, f"suggestion after {time.time() - t:.1f} s"); time.sleep(1); shot("finish"); first = texts(); tap("Another idea"); time.sleep(1.2); shot("finish-another"); note(first != texts(), "another idea is another one")
+    before = len(saved()); tap("All tools"); time.sleep(.8); shot("tools-light"); note(bar("Exposure", .2), "a slider can be dragged"); shot("tools-exposure"); tap("Undo"); time.sleep(.5); shot("tools-undone")
+    e = d(description="Hold to see the photo as it was").info["bounds"]; x, y = (e["left"] + e["right"]) // 2, (e["top"] + e["bottom"]) // 2; d.touch.down(x, y); time.sleep(.8); shot("tools-compare"); note(has("As it was", 1), "holding the button shows the photo as it was"); d.touch.up(x, y)
+    for t in ("Colour", "Looks", "Detail", "Crop"): tap(t); time.sleep(1.5); shot(f"tools-{t.lower()}")
+    bar("Level", .1); time.sleep(.5); shot("crop-level"); tap("Lines"); time.sleep(.5); tap("Golden spiral"); time.sleep(.5); shot("crop-spiral"); tap("Shape"); time.sleep(.5); tap("1:1"); time.sleep(.8); shot("crop-square")
+    tap("Colour"); time.sleep(.6); tap("One colour"); time.sleep(.6); shot("colour-one"); tap("Dark and light"); time.sleep(.6); shot("colour-wheel"); tap("Looks"); time.sleep(1); d(descriptionContains="Look: Late sun").click(); time.sleep(1); shot("look-on")
+    t = time.time(); d(text="Save").click(); note(has("Saved as a copy", 60), f"a copy is saved, {time.time() - t:.1f} s"); shot("finish-saved"); note(len(saved()) == before + 1, "one new file, the photo itself is still there")
+    tap("Done"); time.sleep(1.5); welcome(); shot("finishes"); e = d(description="A finish you made"); note(e.exists(timeout=5), "the finish is remembered")
+    if e.exists: e.click(); note(ready(), "it opens again"); time.sleep(1.5); shot("finish-again"); tap("All tools"); time.sleep(.8); tap("Looks"); time.sleep(1.2); shot("again-looks"); d.press("back"); time.sleep(.8); d.press("back"); time.sleep(1)
+
+# 5b. one part of the photo by itself, and small repairs
+def tool(name):
+    """Opens a tool. On a narrow screen the last ones lie further to the right."""
+    for _ in range(3):
+        e = d(text=name)
+        if e.exists(timeout=1.5): e.click(); time.sleep(.8); return True
+        r = d(text="Looks").info["bounds"] if d(text="Looks").exists else {"left": 300, "right": 400, "top": 0, "bottom": 0}; y = (r["top"] + r["bottom"]) // 2; d.swipe(d.info["displayWidth"] * .8, y, d.info["displayWidth"] * .2, y, .3); time.sleep(.6)
+    return False
+def pick(name):
+    """Taps a choice in the row under the photo, further to the right if need be."""
+    for _ in range(3):
+        e = d(text=name)
+        if e.exists(timeout=2): e.click(); return True
+        r = d(text="Colour point").info["bounds"]; y = r["top"]; w = d.info["displayWidth"]; d.swipe(w * .85, y, w * .2, y, .3); time.sleep(.6)
+    return False
+def spots():
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", ACT); time.sleep(1); welcome(); note(example("Coffee"), "an example can be chosen"); has("Save this photo", 60); tap("Save this photo"); has("Saved to your photos", 15); tap("Finish it"); ready(); time.sleep(1)
+    tap("All tools"); time.sleep(.6); note(tool("Spots"), "the spots are there"); time.sleep(2.5); shot("spots-choose"); say = texts(); note(True, f"it offers: {[t for t in say if t in ('Person', 'Cup', 'Bowl', 'Dining table', 'Chair', 'Colour point', 'Circle', 'Straight', 'Brush')]}")
+    subject = next((t for t in ("Person", "Cup", "Bowl", "Dining table", "Chair", "Laptop", "Bottle") if t in say), "Circle"); pick(subject); time.sleep(3); shot("spot-reach"); note(bar("Light", .25), f"{subject}: its light can be changed"); time.sleep(1.5); shot("spot-lighter"); d(description="All spots").click(); time.sleep(.8)
+    pick("Straight"); time.sleep(1.5); shot("spot-straight"); bar("Light", -.2); time.sleep(1); shot("spot-straight-dark"); d(description="All spots").click(); time.sleep(.8); shot("spots-two")
+    pick("Brush"); time.sleep(.8); w = d.info["displayWidth"]; h = d.info["displayHeight"]; d.swipe_points([(w * .3, h * .3), (w * .45, h * .34), (w * .6, h * .3), (w * .7, h * .36)], .12); time.sleep(1.5); shot("spot-brush"); bar("Colour", -.4); time.sleep(1.2); shot("spot-brush-grey"); d(description="All spots").click(); time.sleep(.6)
+    note(tool("Repair"), "the repairs are there"); d.click(int(w * .5), int(h * .33)); time.sleep(1.5); shot("repair"); note(has("Another patch", 3), "a tap covers a spot"); tap("Another patch"); time.sleep(1.2); shot("repair-other"); d.swipe(int(w * .3), int(h * .36), int(w * .6), int(h * .36), .3); time.sleep(.5); note(has("Another patch", 2), "a sideways finger repairs nothing by mistake")
+    before = len(saved()); d(text="Save").click(); note(has("Saved as a copy", 60) and len(saved()) == before + 1, "a copy with spots and repairs is saved"); shot("spots-saved"); tap("Done"); time.sleep(1)
+
+# 5c. what isn't saved yet: stopped by the phone, another photo arriving; and a photo that isn't a JPEG and lies on its side
+def hand_over(path, kind):
+    """Puts a photo on the phone and lets "another app" open it with this one."""
+    name = os.path.basename(path); subprocess.run(["adb", "push", path, "/sdcard/Pictures/"], capture_output=True); sh("content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(2)
+    i = re.search(r"_id=(\d+), _display_name=" + re.escape(name), sh("content", "query", "--uri", "content://media/external/images/media", "--projection", "_id:_display_name")); note(bool(i), f"{name} is on the phone")
+    if i: sh("am", "start", "-a", "android.intent.action.EDIT", "-t", kind, "-d", f"content://media/external/images/media/{i.group(1)}", "--grant-read-uri-permission", "-n", ACT)
+    return bool(i)
+def unsaved():
+    from PIL import Image
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", ACT); time.sleep(1); welcome(); example("Canal"); has("Save this photo", 60); tap("Save this photo"); has("Saved to your photos", 15); tap("Finish it"); ready(); time.sleep(1)
+    tap("All tools"); time.sleep(.6); bar("Exposure", .2); tap("Crop"); time.sleep(.6); tap("Shape"); time.sleep(.6)
+    for r in ("As taken", "1:1", "4:5", "3:4", "2:3"): tap(r); time.sleep(.5)
+    for r in ("Turn", "Mirror", "Turn"): d(text=r).click(); time.sleep(.5)
+    note(alive() and d(text="Mirror").exists(timeout=2), "every shape, turning and mirroring work one after the other"); shot("unsaved-crop"); before = len(saved())
+    d.press("home"); time.sleep(2.5); sh("am", "kill", PKG); time.sleep(1.5); gone = not alive(); sh("am", "start", "-W", "-n", ACT); ok = d(text="Save").exists(timeout=30); note(gone and ok, f"stopped by the phone in the background, the finish is there again (stopped: {gone})"); time.sleep(2); shot("unsaved-back"); tap("Finish"); note(has("Your own finish", 3), "with the changes that were made"); shot("unsaved-own")
+    if hand_over("tools/lab/turned.heic", "image/heic"):
+        note(has("Open the other photo?", 10), "a photo from another app doesn't push an unsaved one away"); shot("unsaved-asks"); tap("Save it first"); time.sleep(1); end = time.time() + 60
+        while time.time() < end and len(saved()) == before: time.sleep(.5)
+        note(len(saved()) == before + 1, "the first one is saved"); time.sleep(2); note(ready(40) and not has("Open the other photo?", .5), "then the other one opens"); time.sleep(1.5); shot("heic")
+        d(description="Save a copy").click(); note(has("Saved as a copy", 60), "a HEIC photo can be saved"); new = sorted(l.split(" Shot ")[-1] for l in saved())[-1]; subprocess.run(["adb", "pull", "/sdcard/Pictures/Find Your Shot/Shot " + new, f"{OUT}/heic-finished.jpg"], capture_output=True)
+        i = Image.open(f"{OUT}/heic-finished.jpg"); e = i.getexif(); note(i.size == (720, 960), f"it is upright and full size {i.size}"); note(e.get(0x0132) == "2026:11:02 07:15:00" and e.get_ifd(0x8769).get(0x9003) == "2026:11:02 07:15:00", f"it keeps its date ({e.get(0x0132)})"); tap("Done"); time.sleep(1)
+
+# 6. a full-size photo
+def big():
+    """A photo of 50 million pixels, handed over by another app."""
+    for name in sorted(os.listdir("lab-in")):
+        if not hand_over(f"lab-in/{name}", "image/jpeg"): continue
+        t = time.time(); note(ready(60), f"{name}: open with a suggestion after {time.time() - t:.1f} s"); time.sleep(1); shot(f"big-{name[:-4]}")
+        before = len(saved()); most = 0; t = time.time(); d(description="Save a copy").click(); done = False
+        while time.time() - t < 150 and not done: most = max([most] + [int(x) for x in re.findall(r"TOTAL PSS:\s+(\d+)", sh("dumpsys", "meminfo", PKG))]); done = has("Saved as a copy", .2)
+        note(done and len(saved()) == before + 1, f"{name}: saved at full size in {time.time() - t:.1f} s, at most {most // 1024} MB of memory"); shot(f"big-{name[:-4]}-saved"); tap("Done"); time.sleep(1)
+
+# 7. hiding, coming back and careless tapping
 def careless():
-    d.press("home"); time.sleep(2); sh("am", "start", "-n", f"{PKG}/.MainActivity"); time.sleep(3); note(alive() and has("Find the shot", 5), "comes back after going home"); shot("back-again")
+    d.press("home"); time.sleep(2); sh("am", "start", "-n", ACT); time.sleep(3); note(alive() and has("Find the shot", 5), "comes back after going home"); shot("back-again")
     sh("monkey", "-p", PKG, "--pct-syskeys", "0", "--pct-appswitch", "0", "--throttle", "60", "-s", "7", "1200"); time.sleep(2)
 
-which = sys.argv[1:] or ["photos", "camera", "gone", "settings", "careless"]; allowed = False
+which = sys.argv[1:] or ["photos", "finish", "spots", "unsaved", "camera", "gone", "settings", "careless"]; allowed = False
 for w in which:
     began = time.time()
-    if w != "photos" and not allowed: sh("pm", "grant", PKG, "android.permission.CAMERA"); allowed = True; restart()
+    if w not in ("photos", "finish", "spots", "unsaved") and not allowed: sh("pm", "grant", PKG, "android.permission.CAMERA"); allowed = True; restart()
     part(globals()[w]); print(f"     {w} took {time.time() - began:.0f} s", flush=True)
 crash = subprocess.run(["grep", "-c", "FATAL EXCEPTION", f"{OUT}/logcat.txt"], capture_output=True, text=True).stdout.strip(); note(crash == "0", f"no crash in the whole visit ({crash})")
 subprocess.run(["adb", "pull", "/sdcard/Pictures/Find Your Shot", f"{OUT}/photos"], capture_output=True); open(f"{OUT}/memory.txt", "w").write(sh("dumpsys", "meminfo", PKG)); sys.exit(1 if bad else 0)
