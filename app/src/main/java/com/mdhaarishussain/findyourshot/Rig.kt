@@ -35,6 +35,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
 import kotlin.math.atan
+import kotlin.math.roundToInt
 
 /** The running back camera: preview, small pictures for following the scene, and full-size photos, all showing the same view. */
 class Rig private constructor(private val camera: Camera, val capture: ImageCapture, private val eyes: ExecutorService, private val provider: ProcessCameraProvider, private val preview: PreviewView, private val about: String, val view: Double) {
@@ -54,6 +55,13 @@ class Rig private constructor(private val camera: Camera, val capture: ImageCapt
         zoom = to
         main.post { runCatching { camera.cameraControl.setZoomRatio(zoom) } }
     }
+
+    private val bright = camera.cameraInfo.exposureState; private val step = if (bright.isExposureCompensationSupported) bright.exposureCompensationStep.toFloat() else 0f
+    /** How far the camera can be told to go darker and brighter than it thinks right, in stops, and no further than is of use. Both 0 when it can't. */
+    val darkest = (bright.exposureCompensationRange.lower * step).coerceIn(-2f, 0f); val brightest = (bright.exposureCompensationRange.upper * step).coerceIn(0f, 2f)
+    private var asked = 0
+    /** It stays that way until the camera starts again. */
+    fun lightTo(stops: Float) { if (step <= 0) return; val i = (stops.coerceIn(darkest, brightest) / step).roundToInt(); if (i != asked) { asked = i; runCatching { camera.cameraControl.setExposureCompensationIndex(i) } } }
 
     fun focus(x: Float, y: Float) { runCatching { camera.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(preview.meteringPointFactory.createPoint(x, y)).build()) } }
 

@@ -37,15 +37,15 @@ public final class Develop {
         if (m != null) { Maps.read(m.wide, m.w, m.h, sx, sy, a); Maps.read(m.close, m.w, m.h, sx, sy, b); wide = a[0] * light + a[1]; mid = a[2] * light + a[3]; close = b[0] * light + b[1]; clear = Math.max(.1f, Math.min(1, b[2] * light + b[3])); }
 
         // The spots add up
-        float stops = 0, contrast = 0, hi = p.highlights, sh = p.shadows, colour = 0, clarity = p.clarity, r = 1, g = 1, bl = 1, up = 1;
+        float stops = 0, contrast = 0, hi = p.highlights, sh = p.shadows, colour = 0, clarity = p.clarity, glow = p.glow, haze = p.haze, r = 1, g = 1, bl = 1, up = 1;
         if (p.spots > 0) Colour.toLab(c[0], c[1], c[2], pick);
         for (int i = 0; i < p.spots; i++) {
             float k = covers(i, (float) sx, (float) sy, mask == null ? 0 : mask[i]); int j = i * 4;
-            stops += k * p.by1[j]; contrast += k * p.by1[j + 1]; hi += k * p.by1[j + 2]; sh += k * p.by1[j + 3]; colour += k * p.by2[j]; clarity += k * p.by2[j + 1];
+            stops += k * p.by1[j]; contrast += k * p.by1[j + 1]; hi += k * p.by1[j + 2]; sh += k * p.by1[j + 3]; colour += k * p.by2[j]; clarity += k * p.by2[j + 1]; glow += k * p.by2[j + 2]; haze += k * p.by2[j + 3];
             r *= 1 + k * (p.more[j] - 1); g *= 1 + k * (p.more[j + 1] - 1); bl *= 1 + k * (p.more[j + 2] - 1);
         }
 
-        hi = Math.max(-1.25f, hi); sh = Math.min(1.9f, sh);                      // more than that would put bright and dark in the wrong order
+        hi = Math.max(-1.25f, hi); sh = Math.min(1.9f, sh); haze = Math.max(-1, Math.min(1, haze));                      // more than that would put bright and dark in the wrong order
 
         // Detail, as a change of brightness against the surroundings
         float d = clarity * .9f * (light - mid) * (1 - smooth(.75f, 1, light)) + p.texture * 1.4f * (near - close), rough = high - low;
@@ -57,10 +57,10 @@ public final class Develop {
         }
 
         // Haze
-        if (p.haze != 0) {
+        if (haze != 0) {
             float w = (float) Math.pow(Math.max(0, wide), 2.4), ya = Colour.luma(p.air[0], p.air[1], p.air[2]), k, w2;
-            if (p.haze > 0) { k = Math.max(.18f, 1 - p.haze * .9f * (1 - clear)); for (int i = 0; i < 3; i++) c[i] = Math.max(0, (c[i] - p.air[i] * (1 - k)) / k); w2 = Math.max(0, (w - ya * (1 - k)) / k); }
-            else { k = -p.haze * (.25f + .6f * (1 - clear)); for (int i = 0; i < 3; i++) c[i] += ((p.air[i] * .4f + ya * .6f) * .85f - c[i]) * k; w2 = w + (ya * .85f - w) * k; }
+            if (haze > 0) { k = Math.max(.18f, 1 - haze * .9f * (1 - clear)); for (int i = 0; i < 3; i++) c[i] = Math.max(0, (c[i] - p.air[i] * (1 - k)) / k); w2 = Math.max(0, (w - ya * (1 - k)) / k); }
+            else { k = -haze * (.25f + .6f * (1 - clear)); for (int i = 0; i < 3; i++) c[i] += ((p.air[i] * .4f + ya * .6f) * .85f - c[i]) * k; w2 = w + (ya * .85f - w) * k; }
             wide = Colour.light(w2);
         }
 
@@ -71,6 +71,9 @@ public final class Develop {
         up = p.peak * Math.max(r, Math.max(g, bl)) * (float) Math.pow(2, Math.max(0, e + rim + Math.max(0, tame(1, hi)))); float times = (float) Math.pow(2, all), top = 0;
         for (int i = 0; i < 3; i++) { c[i] *= times; top = Math.max(top, c[i]); }
         if (up > 1.0001f && top > 0) { float s = shoulder(top, up) / top; for (int i = 0; i < 3; i++) c[i] = .5f * c[i] * s + .5f * shoulder(c[i], up); }
+
+        // Glow: light on top of light, which never gets past white
+        if (p.bloom != null && glow > 0) { p.bloom.at(sx, sy, t); q = p.spill; for (int i = 0; i < 3; i++) lab[i] = 1 - (float) Math.exp(-Math.min(2, glow) * Math.max(0, q[i * 3] * t[0] + q[i * 3 + 1] * t[1] + q[i * 3 + 2] * t[2])); for (int i = 0; i < 3; i++) c[i] += lab[i] * Math.max(0, 1 - c[i]); }
 
         // Tone, as the numbers stand in a file. The strongest and weakest of the three follow the curve and the third keeps its place between them, which keeps the hue.
         for (int i = 0; i < 3; i++) c[i] = Colour.toFile(Math.max(0, Math.min(1, c[i])));

@@ -16,12 +16,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mdhaarishussain.findyourshot.core.Box
+import com.mdhaarishussain.findyourshot.core.edit.Bloom
 import com.mdhaarishussain.findyourshot.core.edit.Cube
 import com.mdhaarishussain.findyourshot.core.edit.Exif
 import com.mdhaarishussain.findyourshot.core.edit.Grain
 import com.mdhaarishussain.findyourshot.core.edit.JpegWriter
 import com.mdhaarishussain.findyourshot.core.edit.Maps
 import com.mdhaarishussain.findyourshot.core.edit.Plan
+import com.mdhaarishussain.findyourshot.core.edit.Print
 import com.mdhaarishussain.findyourshot.core.edit.Spot
 import com.mdhaarishussain.findyourshot.core.edit.Warp
 import java.io.IOException
@@ -58,8 +60,8 @@ class Chip(private val context: Context) {
     /** How long the last picture took, in milliseconds. */
     @Volatile var took = 0f; private set
 
-    private val photo = Texture(); private val mended = Texture(); private val near = Texture(); private val wide = Texture(); private val close = Texture(); private val tones = Texture(); private val hues = Texture(); private val speck = Texture(); private val look = Texture(); private val masks = Texture(GL_TEXTURE_2D_ARRAY)
-    private var heldNear: Box? = null; private var lookNow: Cube? = null; private var maskSize = intArrayOf(0, 0)
+    private val photo = Texture(); private val mended = Texture(); private val near = Texture(); private val wide = Texture(); private val close = Texture(); private val tones = Texture(); private val hues = Texture(); private val speck = Texture(); private val look = Texture(); private val masks = Texture(GL_TEXTURE_2D_ARRAY); private val bloom = Texture()
+    private var heldNear: Box? = null; private var lookNow: Cube? = null; private var bloomNow: Bloom? = null; private var maskSize = intArrayOf(0, 0)
     private val lens = Target(true); private val calm = Target(true); private val done = Target(false)
 
     private val wish = AtomicReference<Wish?>(null); private val asked = AtomicBoolean(false)
@@ -104,15 +106,15 @@ class Chip(private val context: Context) {
 
     fun close() { run { stop() }; hand.shutdown() }
 
-    /** Draws the whole finished photo at full size, in pieces, and writes it as a JPEG. */
-    fun save(from: Original, plan: Plan, warp: Warp, mender: Mender, out: OutputStream, progress: (Float) -> Unit) = call {
+    /** Draws the whole finished photo at full size, in pieces, and writes it as a JPEG. @param stamp the date to write into its corner, or null */
+    fun save(from: Original, plan: Plan, warp: Warp, mender: Mender, print: Print, stamp: Print.Stamp?, out: OutputStream, progress: (Float) -> Unit) = call {
         if (!ready()) throw IOException(trouble ?: "The graphics chip didn't start")
-        val w = warp.outW(); val h = warp.outH(); val exif = Exif.finished(from.exif, w, h)
+        val w = warp.outW(); val h = warp.outH(); val paper = print.margins(w, h); val sheetW = w + paper[0] + paper[2]; val sheetH = h + paper[1] + paper[3]; val exif = Exif.finished(from.exif, sheetW, sheetH)
         val pad = if (plan.noise > 0 || plan.colourNoise > 0) 10 else 2; val rows = 512; val columns = min(1536, most - 2 * pad); val strip = ByteArray(w * rows * 4); val piece = ByteBuffer.allocateDirect(columns * rows * 4)
         val source = Texture()
         try {
-            JpegWriter(out, w, h, 95, exif, Runtime.getRuntime().availableProcessors().coerceIn(1, 4)).use { j ->
-                var y = 0
+            JpegWriter(out, sheetW, sheetH, 95, exif, Runtime.getRuntime().availableProcessors().coerceIn(1, 4)).use { j ->
+                val sheet = Print.Sheet(j, print, w, h, rows); var y = 0
                 while (y < h) {
                     val n = min(rows, h - y); var held: Box? = null
                     // One read for the whole strip when it is a band of the photo, else one for each piece.
@@ -126,9 +128,9 @@ class Chip(private val context: Context) {
                         if (band.width().toLong() * band.height() >= 14_000_000 || max(band.width(), band.height()) > most) held = null
                         x += m
                     }
-                    check("save"); j.strip(strip, n); y += n; progress(y.toFloat() / h)
+                    check("save"); stamp?.onto(strip, w, y, n); sheet.strip(strip, n); y += n; progress(y.toFloat() / h)
                 }
-                j.finish()
+                sheet.finish()
             }
         } finally { source.drop() }
     }
@@ -163,7 +165,7 @@ class Chip(private val context: Context) {
             val can = glGetString(GL_EXTENSIONS) ?: ""; val i = IntArray(1); glGetIntegerv(GL_MAX_TEXTURE_SIZE, i, 0); most = min(i[0], 8192); about = "${glGetString(GL_RENDERER)}, ${glGetString(GL_VERSION)}, pictures up to ${i[0]}"
             if ("color_buffer_half_float" !in can && "color_buffer_float" !in can) throw IOException("no 16-bit drawing")
             for (f in listOf("lens", "calm", "develop", "show")) programs[f] = Program(f)
-            speck.bytes(Grain.SIDE, Grain.SIDE, Grain.tile()); look.floats(1, 1, FloatArray(4), false); glBindTexture(GL_TEXTURE_2D_ARRAY, masks.id()); glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R8, 1, 1, Spot.MOST, 0, GL_RED, GL_UNSIGNED_BYTE, null); masks.smooth(false); maskSize = intArrayOf(1, 1)
+            speck.bytes(Grain.SIDE, Grain.SIDE, Grain.tile()); look.floats(1, 1, FloatArray(4), false); bloom.floats(1, 1, FloatArray(4), false); glBindTexture(GL_TEXTURE_2D_ARRAY, masks.id()); glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_R8, 1, 1, Spot.MOST, 0, GL_RED, GL_UNSIGNED_BYTE, null); masks.smooth(false); maskSize = intArrayOf(1, 1)
             check("start"); return true
         } catch (e: Exception) { Log.e(ShotModel.TAG, "chip", e); trouble = "This phone's graphics chip can't do the editing (${e.message})"; stop(); return false }
     }
@@ -199,13 +201,13 @@ class Chip(private val context: Context) {
         glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST); glViewport(0, 0, w, h); val m = Warp.glsl(warp.toSource)
         var s = programs.getValue("lens"); glUseProgram(s.id); glBindFramebuffer(GL_FRAMEBUFFER, lens.frame); source.use(s, "photo", 0); s.matrix("toSource", m); s.box("tile", tile); s.box("held", held); s.f("crisp", if (crisp) 1f else 0f); glDrawArrays(GL_TRIANGLES, 0, 3)
         if (calmly) { s = programs.getValue("calm"); glUseProgram(s.id); glBindFramebuffer(GL_FRAMEBUFFER, calm.frame); lens.texture.use(s, "lens", 0); s.f("noise", p.noise); s.f("colourNoise", p.colourNoise); s.f("px", px); glDrawArrays(GL_TRIANGLES, 0, 3) }
-        tones.floats(Plan.TONES, 1, p.tones, false); hues.floats(Plan.HUES, 1, p.hues, true); if (p.look != null && lookNow !== p.look) { look.cube(p.look); lookNow = p.look }
+        tones.floats(Plan.TONES, 1, p.tones, false); hues.floats(Plan.HUES, 1, p.hues, true); if (p.look != null && lookNow !== p.look) { look.cube(p.look); lookNow = p.look }; p.bloom?.let { if (bloomNow !== it) { bloom.floats(it.w, it.h, it.light, false); bloomNow = it } }
         s = programs.getValue("develop"); glUseProgram(s.id); glBindFramebuffer(GL_FRAMEBUFFER, done.frame)
-        (if (calmly) calm else lens).texture.use(s, "lens", 0); wide.use(s, "wideMap", 1); close.use(s, "closeMap", 2); tones.use(s, "tones", 3); hues.use(s, "hues", 4); speck.use(s, "speck", 5); look.use(s, "look", 6); masks.use(s, "masks", 7)
+        (if (calmly) calm else lens).texture.use(s, "lens", 0); wide.use(s, "wideMap", 1); close.use(s, "closeMap", 2); tones.use(s, "tones", 3); hues.use(s, "hues", 4); speck.use(s, "speck", 5); look.use(s, "look", 6); masks.use(s, "masks", 7); bloom.use(s, "bloom", 8)
         s.matrix("toSource", m); s.box("tile", tile); s.f("px", px); glUniform2f(s["corner"], cornerX, cornerY); glUniform2f(s["full"], fullW, fullH); glUniform1i(s["show"], show)
         s.f("exposure", p.exposure); s.f("highlights", p.highlights); s.f("shadows", p.shadows); s.f("texture_", p.texture); s.f("clarity", p.clarity); s.f("haze", p.haze); s.f("sharpen", p.sharpen); s.f("vibrance", p.vibrance); s.f("saturation", p.saturation)
         s.f("grain", p.grain); s.f("grainCells", p.grainCells); s.f("vignette", p.vignette); s.f("peak", p.peak); s.f("lookStrength", if (p.look == null) 0f else p.lookStrength); s.f("aspect", warp.w.toFloat() / warp.h); lookNow?.let { glUniform2i(s["lookGrid"], it.side, it.along()) }
-        val q = p.white; s.matrix("white", floatArrayOf(q[0], q[3], q[6], q[1], q[4], q[7], q[2], q[5], q[8])); glUniform3fv(s["air"], 1, p.air, 0); glUniform4fv(s["grade"], 3, p.grade, 0); glUniform2f(s["gradeEnds"], p.gradeLow, p.gradeHigh)
+        s.f("glow", p.glow); s.f("glows", if (p.bloom == null) 0f else 1f); for ((name, q) in listOf("white" to p.white, "spill" to p.spill)) s.matrix(name, floatArrayOf(q[0], q[3], q[6], q[1], q[4], q[7], q[2], q[5], q[8])); glUniform3fv(s["air"], 1, p.air, 0); glUniform4fv(s["grade"], 3, p.grade, 0); glUniform2f(s["gradeEnds"], p.gradeLow, p.gradeHigh)
         glUniform1i(s["spots"], p.spots); for ((name, v) in listOf("place" to p.place, "bend" to p.bend, "pick" to p.pick, "more" to p.more, "by1" to p.by1, "by2" to p.by2)) glUniform4fv(s[name], Spot.MOST, v, 0)
         glDrawArrays(GL_TRIANGLES, 0, 3)
     }

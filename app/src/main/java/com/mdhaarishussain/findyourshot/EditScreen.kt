@@ -96,19 +96,20 @@ import com.mdhaarishussain.findyourshot.core.edit.Dial
 import com.mdhaarishussain.findyourshot.core.edit.Edit
 import com.mdhaarishussain.findyourshot.core.edit.Guides
 import com.mdhaarishussain.findyourshot.core.edit.Looks
+import com.mdhaarishussain.findyourshot.core.edit.Print
 import com.mdhaarishussain.findyourshot.core.edit.Warp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private enum class Tab(val label: String, @DrawableRes val icon: Int) { Finish("Finish", R.drawable.ic_finish), Crop("Crop", R.drawable.ic_crop), Light("Light", R.drawable.ic_light), Colour("Colour", R.drawable.ic_colour), Look("Looks", R.drawable.ic_look), Spots("Spots", R.drawable.ic_spot), Repair("Repair", R.drawable.ic_repair), Detail("Detail", R.drawable.ic_detail) }
+private enum class Tab(val label: String, @DrawableRes val icon: Int) { Finish("Finish", R.drawable.ic_finish), Crop("Crop", R.drawable.ic_crop), Light("Light", R.drawable.ic_light), Colour("Colour", R.drawable.ic_colour), Look("Looks", R.drawable.ic_look), Glow("Glow", R.drawable.ic_glow), Spots("Spots", R.drawable.ic_spot), Repair("Repair", R.drawable.ic_repair), Detail("Detail", R.drawable.ic_detail), Print("Print", R.drawable.ic_print) }
 
-/** Where the finished photo lies on the screen, and which part of it can be seen. */
-class Lay(view: IntSize, aspect: Double, zoom: Float, pan: Offset, room: Float) {
-    val rect: Rect; val seen: Part; val target: android.graphics.Rect
+/** Where the finished photo lies on the screen, with the paper around it, and which part of it can be seen. @param paper the paper on each side, as shares of the photo's width and height */
+class Lay(view: IntSize, aspect: Double, zoom: Float, pan: Offset, room: Float, paper: FloatArray = FloatArray(4)) {
+    val rect: Rect; val sheet: Rect; val seen: Part; val target: android.graphics.Rect
     init {
-        val w = max(1f, view.width - room * 2); val h = max(1f, view.height - room * 2); val k = min(w / aspect.toFloat(), h); val pw = k * aspect.toFloat() * zoom; val ph = k * zoom; val c = Offset(view.width / 2f, view.height / 2f) + pan
-        rect = Rect(c.x - pw / 2, c.y - ph / 2, c.x + pw / 2, c.y + ph / 2)
+        val w = max(1f, view.width - room * 2); val h = max(1f, view.height - room * 2); val along = 1 + paper[0] + paper[2]; val down = 1 + paper[1] + paper[3]; val k = min(w / (aspect.toFloat() * along), h / down); val pw = k * aspect.toFloat() * zoom; val ph = k * zoom; val c = Offset(view.width / 2f, view.height / 2f) + pan
+        sheet = Rect(c.x - pw * along / 2, c.y - ph * down / 2, c.x + pw * along / 2, c.y + ph * down / 2); rect = Rect(sheet.left + pw * paper[0], sheet.top + ph * paper[1], sheet.left + pw * (paper[0] + 1), sheet.top + ph * (paper[1] + 1))
         target = android.graphics.Rect(max(0f, rect.left).roundToInt(), max(0f, rect.top).roundToInt(), min(view.width.toFloat(), rect.right).roundToInt(), min(view.height.toFloat(), rect.bottom).roundToInt())
         seen = Part(((target.left - rect.left) / pw).toDouble(), ((target.top - rect.top) / ph).toDouble(), ((target.right - rect.left) / pw).toDouble(), ((target.bottom - rect.top) / ph).toDouble())
     }
@@ -132,10 +133,11 @@ fun EditScreen(m: EditModel, onClose: () -> Unit) {
 
     val hand = rememberHand(o)
     // What is drawn: the edit as it is, or the photo as it was in the same cut while comparing.
-    val shown = if (comparing) remember(e) { e.copy().also { it.takeFinish(Edit(), 1f); it.spots.clear(); it.repairs.clear() } } else e
+    val shown = if (comparing) remember(e) { e.copy().also { it.takeFinish(Edit(), 1f); it.spots.clear(); it.repairs.clear(); it.print.date = false } } else e
     val warp = remember(shown.shape, cropping, o) { if (cropping) Warp(shown.shape, Part(0.0, 0.0, 1.0, 1.0), o.w, o.h) else Warp(shown.shape, o.w, o.h) }
-    val plan = remember(shown, o) { m.plan(shown) }; val density = androidx.compose.ui.platform.LocalDensity.current; val room = with(density) { (if (cropping) 22.dp else 0.dp).toPx() }
-    val lay = remember(size, warp, zoom, pan, room) { Lay(size, warp.outW().toDouble() / warp.outH(), zoom, pan, room) }
+    val plan = remember(shown, o, m.bloom) { m.plan(shown) }; val density = androidx.compose.ui.platform.LocalDensity.current; val room = with(density) { (if (cropping) 22.dp else if (e.print.paper != Print.Paper.NONE) 12.dp else 0.dp).toPx() }
+    val paper = remember(warp, shown.print, cropping) { if (cropping) FloatArray(4) else shown.print.margins(warp.outW(), warp.outH()).let { floatArrayOf(it[0].toFloat() / warp.outW(), it[1].toFloat() / warp.outH(), it[2].toFloat() / warp.outW(), it[3].toFloat() / warp.outH()) } }
+    val lay = remember(size, warp, zoom, pan, room, paper) { Lay(size, warp.outW().toDouble() / warp.outH(), zoom, pan, room, paper) }
     SideEffect { if (plan != null && size.width > 0) m.chip.draw(Chip.Wish(plan, warp, lay.seen, lay.target, if (tools && tab == Tab.Spots && !comparing) hand.shows(m) else -1, !comparing)) }
     // Zoomed in further than the picture on the table can show, a sharper piece is fetched.
     val close = zoom > 1.05f && lay.rect.width * 1.1f > EditModel.SHOWN * (warp.outW().toFloat() / max(o.w, o.h))
@@ -156,7 +158,8 @@ fun EditScreen(m: EditModel, onClose: () -> Unit) {
                 Picture(m.chip) { shows = true }
                 val trouble = m.chip.trouble
                 if (trouble != null) Text(trouble, Modifier.align(Alignment.Center).padding(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                else if (!shows) CircularProgressIndicator(Modifier.align(Alignment.Center).semantics { contentDescription = "Drawing the photo" })
+                else if (!cropping && shows && !shown.print.untouched()) PrintLayer(shown.print, lay, zoom, if (shown.print.date) m.taken else null)
+                if (trouble == null && !shows) CircularProgressIndicator(Modifier.align(Alignment.Center).semantics { contentDescription = "Drawing the photo" })
                 if (cropping && m.saving == null && m.saved == null) CropLayer(m, o, lay, guide, guideTurn, RATIOS[ratio])
                 else {
                     val tool = if (!tools || comparing || m.saving != null || m.saved != null) null else if (tab == Tab.Spots) SpotTool(m, hand, o, warp, lay, density.density) else if (tab == Tab.Repair) RepairTool(m, hand, o, warp, lay, density.density) else null
@@ -179,6 +182,8 @@ fun EditScreen(m: EditModel, onClose: () -> Unit) {
                             Tab.Light -> LightPanel(m, hold)
                             Tab.Colour -> ColourPanel(m, hold)
                             Tab.Look -> LookPanel(m)
+                            Tab.Glow -> GlowPanel(m, hold)
+                            Tab.Print -> PrintPanel(m)
                             Tab.Detail -> Dials(m, DETAIL, hold)
                             Tab.Spots -> SpotPanel(m, hand, o, warp, lay, hold)
                             Tab.Repair -> RepairPanel(m, hand, zoom)
@@ -193,7 +198,7 @@ fun EditScreen(m: EditModel, onClose: () -> Unit) {
     if (leaving) AlertDialog({ leaving = false }, { Button({ leaving = false; m.save(m.savedBefore) }) { Text("Save a copy") } }, dismissButton = { TextButton({ leaving = false; onClose() }) { Text("Leave without saving") } }, title = { Text("Keep this finish?") }, text = { Text("Your photo itself stays as it is either way.") })
 }
 
-private fun warpSize(e: Edit, o: Original): String { val w = Warp(e.shape, o.w, o.h); return "${w.outW()} by ${w.outH()} pixels" }
+private fun warpSize(e: Edit, o: Original): String { val w = Warp(e.shape, o.w, o.h); val p = e.print.margins(w.outW(), w.outH()); return "${w.outW() + p[0] + p[2]} by ${w.outH() + p[1] + p[3]} pixels" }
 
 // ---------------------------------------------------------------- the picture
 
@@ -216,7 +221,7 @@ private fun Picture(chip: Chip, onShown: () -> Unit) { val shown by rememberUpda
 private fun Touch(lay: Lay, zoom: Float, pan: Offset, size: IntSize, move: (Float, Offset) -> Unit, tool: Tool?, compare: (Boolean) -> Unit) {
     val with by rememberUpdatedState(tool)
     val l by rememberUpdatedState(lay); val z by rememberUpdatedState(zoom); val p by rememberUpdatedState(pan); val s by rememberUpdatedState(size); val go by rememberUpdatedState(move); val show by rememberUpdatedState(compare)
-    fun set(nz: Float, np: Offset) { val k = nz.coerceIn(1f, 12f); val w = l.rect.width / z * k; val h = l.rect.height / z * k; val mx = max(0f, (w - s.width) / 2); val my = max(0f, (h - s.height) / 2); go(k, Offset(np.x.coerceIn(-mx, mx), np.y.coerceIn(-my, my))) }
+    fun set(nz: Float, np: Offset) { val k = nz.coerceIn(1f, 12f); val w = l.sheet.width / z * k; val h = l.sheet.height / z * k; val mx = max(0f, (w - s.width) / 2); val my = max(0f, (h - s.height) / 2); go(k, Offset(np.x.coerceIn(-mx, mx), np.y.coerceIn(-my, my))) }
     Box(Modifier.fillMaxSize().pointerInput(Unit) {
         var last = 0L; var lastAt = Offset.Zero
         awaitEachGesture {
@@ -324,10 +329,13 @@ private fun Tabs(on: Tab, pick: (Tab) -> Unit) = Row(Modifier.fillMaxWidth().hei
 private val NAMES = mapOf(
     Dial.EXPOSURE to "Exposure", Dial.CONTRAST to "Contrast", Dial.HIGHLIGHTS to "Highlights", Dial.SHADOWS to "Shadows", Dial.WHITES to "Whites", Dial.BLACKS to "Blacks", Dial.WARMTH to "Warmth", Dial.TINT to "Green to pink", Dial.VIBRANCE to "Quiet colours", Dial.SATURATION to "All colours",
     Dial.TEXTURE to "Texture", Dial.CLARITY to "Clarity", Dial.HAZE to "Clear the haze", Dial.SHARPEN to "Sharpen", Dial.NOISE to "Smooth noise", Dial.COLOUR_NOISE to "Smooth colour specks", Dial.GRAIN to "Film grain", Dial.GRAIN_SIZE to "Grain size", Dial.VIGNETTE to "Corners",
+    Dial.GLOW to "Glow", Dial.GLOW_RANGE to "How many lights", Dial.GLOW_REACH to "How far it reaches", Dial.GLOW_WARMTH to "Its warmth", Dial.STREAKS to "Streaks", Dial.STREAK_ANGLE to "Angle of the streaks",
 )
 private val LIGHT = listOf(Dial.EXPOSURE, Dial.CONTRAST, Dial.HIGHLIGHTS, Dial.SHADOWS, Dial.WHITES, Dial.BLACKS)
 private val COLOUR = listOf(Dial.WARMTH, Dial.TINT, Dial.VIBRANCE, Dial.SATURATION)
 private val DETAIL = listOf(Dial.CLARITY, Dial.TEXTURE, Dial.HAZE, Dial.SHARPEN, Dial.NOISE, Dial.COLOUR_NOISE, Dial.VIGNETTE, Dial.GRAIN, Dial.GRAIN_SIZE)
+
+private val GLOW = listOf(Dial.GLOW, Dial.GLOW_WARMTH, Dial.GLOW_REACH, Dial.GLOW_RANGE, Dial.STREAKS)
 
 /** Sliders under each other. While one is held, the others step back and its name and number stand over the photo. */
 @Composable
@@ -340,8 +348,8 @@ private fun Dials(m: EditModel, which: List<Dial>, hold: (String?) -> Unit) = Ba
 private fun DialBars(m: EditModel, which: List<Dial>, hold: (String?) -> Unit) {
     var on by remember { mutableStateOf<Dial?>(null) }
     which.forEach { d ->
-        val v = m.edit.get(d); val name = NAMES.getValue(d)
-        Bar(name, v, { x -> m.change { it.set(d, x.roundToInt().toDouble()) }; if (on == d) hold("$name ${signed(x)}") }, m::settle, from = d.least.toFloat(), faded = on != null && on != d, hold = { on = if (it) d else null; hold(if (it) "$name ${signed(v)}" else null) })
+        val v = m.edit.get(d); val name = NAMES.getValue(d); val says = { x: Float -> signed(x) + if (d == Dial.STREAK_ANGLE) "\u00B0" else "" }
+        Bar(name, v, { x -> m.change { it.set(d, x.roundToInt().toDouble()) }; if (on == d) hold("$name ${says(x)}") }, m::settle, from = d.least.toFloat(), to = d.most.toFloat(), faded = on != null && on != d, hold = { on = if (it) d else null; hold(if (it) "$name ${says(v)}" else null) }, says = says)
     }
 }
 
@@ -370,6 +378,7 @@ private fun ColourPanel(m: EditModel, hold: (String?) -> Unit) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Edit.BANDS.forEachIndexed { i, n -> Dot(Color(Colour.show(if (i == 2) .86 else .7, .16, Edit.BAND_AT[i])), i == band, m.edit.bands[i].any { it != 0f }, n) { band = i } } }
                 val ink = Color(Colour.show(.78, .13, Edit.BAND_AT[band]))
                 listOf("Hue", "Strength", "Brightness").forEachIndexed { k, n -> Bar("${Edit.BANDS[band]}: ${n.lowercase()}", m.edit.bands[band][k], { v -> m.change { it.bands[band][k] = v.roundToInt().toFloat() } }, m::settle, tint = ink) }
+                val only = m.edit.only() == band; Pills(listOf(if (only) "Bring the other colours back" else "Keep only ${Edit.BANDS[band].lowercase()}"), if (only) 0 else -1, { m.change { it.only(band) }; m.settle() })
             }
             else -> Row(Modifier.fillMaxSize().padding(top = 10.dp, bottom = 6.dp), Arrangement.spacedBy(14.dp)) {
                 val g = m.edit.grade[tone]; Wheel(g[0], g[1], { h, a -> m.change { it.grade[tone][0] = h; it.grade[tone][1] = a } }, m::settle, Modifier.fillMaxHeight())
@@ -392,7 +401,7 @@ private fun LookPanel(m: EditModel) {
     Column(Modifier.fillMaxSize().padding(top = 10.dp, bottom = 6.dp), Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth().weight(1f).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
             m.looks.forEach { (id, b) ->
-                val on = (m.edit.look ?: "") == id; val name = if (id.isEmpty()) "None" else Looks.find(id)?.name ?: id.removePrefix("file:").removeSuffix(".cube")
+                val on = (m.edit.look ?: "") == id; val name = if (id.isEmpty()) "None" else filmName(id)
                 Column(Modifier.width(78.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.Button) { m.change { it.look = id.ifEmpty { null }; if (it.lookStrength == 0f) it.lookStrength = 100f }; m.settle() }.semantics { selected = on; contentDescription = "Look: $name" }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(remember(b) { b.asImageBitmap() }, null, Modifier.fillMaxWidth().weight(1f).clip(MaterialTheme.shapes.small).border(if (on) 3.dp else 0.dp, if (on) Marker else Color.Transparent, MaterialTheme.shapes.small), contentScale = ContentScale.Crop)
                     Text(name, Modifier.padding(top = 4.dp), color = if (on) Marker else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -403,6 +412,44 @@ private fun LookPanel(m: EditModel) {
         Spacer(Modifier.height(8.dp))
         if (m.edit.look != null) Bar("How much", m.edit.lookStrength, { v -> m.change { it.lookStrength = v.roundToInt().toFloat() } }, m::settle, from = 0f, rest = 100f, says = { "${it.roundToInt()}%" })
         else Text("A look changes all colours at once. Your own changes stay underneath.", Modifier.height(46.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+// ---------------------------------------------------------------- glow
+
+@Composable
+private fun GlowPanel(m: EditModel, hold: (String?) -> Unit) = Bars {
+    // The other sliders shape a glow, so they wait until there is one.
+    val on = com.mdhaarishussain.findyourshot.core.edit.Bloom.wanted(m.edit)
+    DialBars(m, if (!on) GLOW.take(1) else if (m.edit.get(Dial.STREAKS) > 0) GLOW + Dial.STREAK_ANGLE else GLOW, hold)
+    if (!on) Text("Lamps, the sun and shining edges spill soft light around them. Best with a dark background.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+}
+
+// ---------------------------------------------------------------- paper and date
+
+private val PAPERS = listOf(Print.Paper.NONE to "No border", Print.Paper.THIN to "Thin", Print.Paper.WIDE to "Wide", Print.Paper.CARD to "Card")
+
+@Composable
+private fun PrintPanel(m: EditModel) = Column(Modifier.fillMaxSize().padding(top = 10.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp)) {
+    val p = m.edit.print; fun put(what: (Print) -> Unit) { m.change { what(it.print) }; m.settle() }
+    Pills(PAPERS.map { it.second }, PAPERS.indexOfFirst { it.first == p.paper }, { i -> put { it.paper = PAPERS[i].first } })
+    if (p.paper != Print.Paper.NONE) Pills(listOf("White paper", "Black paper"), if (p.dark) 1 else 0, { i -> put { it.dark = i == 1 } })
+    if (m.taken != null) Pills(listOf("No date", "Date in the corner"), if (p.date) 1 else 0, { i -> put { it.date = i == 1 } })
+    if (p.paper == Print.Paper.NONE) Text(if (m.taken == null) "Paper goes around your photo and covers none of it. This photo doesn't say when it was taken, so it can't have a date." else "Paper goes around your photo and covers none of it. The date is the day it was taken.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+}
+
+/** The paper around the photo and the date in its corner, laid over the picture the way they will be saved. */
+@Composable
+private fun PrintLayer(p: Print, lay: Lay, zoom: Float, taken: String?) {
+    val w = (lay.rect.width / zoom * 2).roundToInt(); val h = (lay.rect.height / zoom * 2).roundToInt()
+    val stamp = remember(taken, w, h) { if (taken == null || w < 20 || h < 20) null else Print.Stamp(taken, w, h) }; val image = remember(stamp) { stamp?.let { android.graphics.Bitmap.createBitmap(it.px, it.w, it.h, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap() } }
+    Canvas(Modifier.fillMaxSize()) {
+        val s = lay.sheet; val r = lay.rect; val ink = Color(p.ink())
+        if (p.paper != Print.Paper.NONE) for ((a, b) in listOf(s.topLeft to Offset(s.right, r.top), Offset(s.left, r.bottom) to s.bottomRight, Offset(s.left, r.top) to Offset(r.left, r.bottom), Offset(r.right, r.top) to Offset(s.right, r.bottom))) {
+            // Half a pixel over the rim, or a hair of the dark table shows between photo and paper.
+            val x0 = kotlin.math.floor(a.x); val y0 = kotlin.math.floor(a.y); drawRect(ink, Offset(x0, y0), androidx.compose.ui.geometry.Size(kotlin.math.ceil(b.x) - x0, kotlin.math.ceil(b.y) - y0))
+        }
+        if (stamp != null && image != null) { val k = r.width / w; drawImage(image, dstOffset = androidx.compose.ui.unit.IntOffset((r.left + stamp.x * k).roundToInt(), (r.top + stamp.y * k).roundToInt()), dstSize = IntSize((stamp.w * k).roundToInt().coerceAtLeast(1), (stamp.h * k).roundToInt().coerceAtLeast(1))) }
     }
 }
 

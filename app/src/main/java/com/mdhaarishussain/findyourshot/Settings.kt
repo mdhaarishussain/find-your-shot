@@ -25,6 +25,11 @@ class Settings(context: Context) {
         get() = Guides.Kind.entries.firstOrNull { it.name == prefs.getString("guide", null) } ?: Guides.Kind.NONE
         set(v) = prefs.edit { putString("guide", v.name) }
 
+    /** The look that the camera is set to, or null for none. */
+    var film: String?
+        get() = prefs.getString("film", null)
+        set(v) = prefs.edit { putString("film", v) }
+
     var keepWhole: Boolean
         get() = prefs.getBoolean("keepWhole", false)
         set(v) = prefs.edit { putBoolean("keepWhole", v) }

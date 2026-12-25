@@ -74,7 +74,7 @@ fun signed(v: Float) = v.roundToInt().let { if (it > 0) "+$it" else if (it < 0) 
 fun Bar(name: String, value: Float, change: (Float) -> Unit, done: () -> Unit, modifier: Modifier = Modifier, from: Float = -100f, to: Float = 100f, rest: Float = 0f, faded: Boolean = false, hold: (Boolean) -> Unit = {}, tint: Color = Marker, says: (Float) -> String = ::signed) {
     val now by rememberUpdatedState(value); val set by rememberUpdatedState(change); val end by rememberUpdatedState(done); val held by rememberUpdatedState(hold); var active by remember { mutableStateOf(false) }; val touch = LocalHapticFeedback.current
     val back by animateColorAsState(if (active) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer, label = "bar")
-    val changed = abs(value - rest) > .4f
+    val changed = abs(value - rest) > (to - from) * .002f
     Row(
         modifier.fillMaxWidth().height(46.dp).alpha(if (faded) .32f else 1f).systemGestureExclusion().clip(MaterialTheme.shapes.medium).background(back)
             .drawBehind {

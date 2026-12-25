@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +82,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.mdhaarishussain.findyourshot.core.Box as Part
 import com.mdhaarishussain.findyourshot.core.edit.Guides
+import com.mdhaarishussain.findyourshot.core.edit.Looks
 
 @Composable
 fun Glyph(@DrawableRes id: Int, says: String?, modifier: Modifier = Modifier, tint: Color = androidx.compose.material3.LocalContentColor.current) = Icon(painterResource(id), says, modifier, tint)
@@ -99,7 +101,7 @@ private fun Stagey(bar: @Composable RowScope.() -> Unit, picture: @Composable Bo
 // ---------------------------------------------------------------- camera
 
 @Composable
-fun CameraScreen(m: ShotModel, onSettings: () -> Unit, onPhotos: () -> Unit, onFinish: (ToFinish) -> Unit) {
+fun CameraScreen(m: ShotModel, loaded: List<String>, onSettings: () -> Unit, onPhotos: () -> Unit, onFinish: (ToFinish) -> Unit) {
     val context = LocalContext.current; val owner = LocalLifecycleOwner.current; val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FIT_CENTER } }
     var rig by remember { mutableStateOf<Rig?>(null) }
     LaunchedEffect(owner, m.restarts) {
@@ -108,6 +110,9 @@ fun CameraScreen(m: ShotModel, onSettings: () -> Unit, onPhotos: () -> Unit, onF
     DisposableEffect(owner) { onDispose { m.rig?.stop(); m.rig = null; if (m.opened == null) m.startOver() } }
     // The camera goes back to no zoom while the app is hidden.
     LifecycleEventEffect(Lifecycle.Event.ON_START) { m.rig?.let { it.zoomTo(it.zoom) } }
+
+    // The look lies over the moving picture only. The photo itself is taken without it, and a second copy gets it.
+    LaunchedEffect(m.film) { LiveLook.over(view, m.film?.let { withContext(Dispatchers.Default) { m.looks.cube(it) } }) }
 
     val stage = m.stage; val zoomed = remember { mutableStateOf(1f) }
     Stagey(
@@ -130,7 +135,7 @@ fun CameraScreen(m: ShotModel, onSettings: () -> Unit, onPhotos: () -> Unit, onF
                     if (say.isNotEmpty()) Says(say, fits, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
                 }
                 is Stage.Taken -> Image(stage.picture.asImageBitmap(), "The photo you took", Modifier.fillMaxSize().background(Color.Black), contentScale = ContentScale.Fit)
-                Stage.Ready -> rig?.let { r -> if (m.lines != Guides.Kind.NONE) Canvas(Modifier.fillMaxSize()) { guideLines(m.lines, m.linesTurn, Rect(0f, 0f, size.width, size.height), .4f) }; Zooms(r, zoomed.value, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) { z -> zoomed.value = z; r.zoomTo(z) } }
+                Stage.Ready -> rig?.let { r -> if (m.lines != Guides.Kind.NONE) Canvas(Modifier.fillMaxSize()) { guideLines(m.lines, m.linesTurn, Rect(0f, 0f, size.width, size.height), .4f) }; Dials(m, r, loaded, zoomed.value, Modifier.align(Alignment.BottomCenter)) { z -> zoomed.value = z; r.zoomTo(z) } }
             }
             if (m.cameraTrouble != null) Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("The camera didn't start", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.height(8.dp))
@@ -176,6 +181,27 @@ private fun Says(text: String, fits: Boolean, modifier: Modifier) {
     }
 }
 
+private enum class Under { Nothing, Looks, Light }
+
+/** What can be set before the photo is taken: the look, the zoom and the brightness. */
+@Composable
+private fun Dials(m: ShotModel, r: Rig, loaded: List<String>, now: Float, modifier: Modifier, zoom: (Float) -> Unit) = Column(modifier.fillMaxWidth().padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+    var open by rememberSaveable { mutableStateOf(Under.Nothing) }; var stops by remember(r) { mutableStateOf(0f) }
+    when (open) {
+        Under.Looks -> { val all = remember(loaded) { listOf<String?>(null) + loaded + Looks.ALL.map { it.id } }; Pills(all.map { if (it == null) "None" else filmName(it) }, all.indexOf(m.film), { m.useFilm(all[it]) }) }
+        Under.Light -> Bar("Brightness", stops, { stops = it; r.lightTo(it) }, {}, from = r.darkest, to = r.brightest, says = { (if (it > .04f) "+" else if (it < -.04f) "\u2212" else "") + "%.1f".format(java.util.Locale.ROOT, kotlin.math.abs(it)) })
+        Under.Nothing -> {}
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Round(R.drawable.ic_look, "Look: ${m.film?.let(::filmName) ?: "none"}", m.film != null, open == Under.Looks) { open = if (open == Under.Looks) Under.Nothing else Under.Looks }
+        Zooms(r, now, Modifier, zoom)
+        if (r.brightest > r.darkest) Round(R.drawable.ic_light, "Brightness", kotlin.math.abs(stops) > .04f, open == Under.Light) { open = if (open == Under.Light) Under.Nothing else Under.Light } else Spacer(Modifier.size(50.dp))
+    }
+}
+
+@Composable
+private fun Round(@DrawableRes id: Int, says: String, set: Boolean, open: Boolean, act: () -> Unit) = Box(Modifier.size(50.dp).clip(CircleShape).background(if (open) Color(0xFF3E3F38) else Color(0x99181915)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = act).semantics { contentDescription = says }, Alignment.Center) { Glyph(id, null, tint = if (set) Marker else Color.White) }
+
 @Composable
 private fun Zooms(r: Rig, now: Float, modifier: Modifier, set: (Float) -> Unit) {
     val steps = remember(r) { listOfNotNull(r.least.takeIf { it < .9f }, 1f, 2f.takeIf { r.most >= 2f }) }
@@ -218,7 +244,7 @@ private fun Waiting(by: String, body: String, cancel: () -> Unit) {
 @Composable
 private fun TakenPanel(m: ShotModel, t: Stage.Taken, again: String, onFinish: (ToFinish) -> Unit) {
     val context = LocalContext.current
-    Words("Saved to your photos", "It's in Pictures, in the folder ${Pictures.FOLDER}.")
+    Words("Saved to your photos", if (t.film == null) "It's in Pictures, in the folder ${Pictures.FOLDER}." else "Twice: as it was, and in the look ${t.film}. Both are in the folder ${Pictures.FOLDER}.")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         FilledTonalIconButton({ share(context, t.uri) }, Modifier.size(56.dp)) { Glyph(R.drawable.ic_share, "Share") }
         FilledTonalButton({ m.afterTaken() }, Modifier.weight(1f).height(56.dp), contentPadding = PaddingValues(horizontal = 8.dp)) { Text(again) }

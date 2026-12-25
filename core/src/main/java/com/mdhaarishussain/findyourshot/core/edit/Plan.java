@@ -4,7 +4,7 @@ package com.mdhaarishussain.findyourshot.core.edit;
 public final class Plan {
     public static final int TONES = 1024, HUES = 256;
 
-    public final float exposure, highlights, shadows, texture, clarity, haze, sharpen, noise, colourNoise, vibrance, saturation, grain, grainCells, vignette, lookStrength;
+    public final float exposure, highlights, shadows, texture, clarity, haze, sharpen, noise, colourNoise, vibrance, saturation, grain, grainCells, vignette, lookStrength, glow;
     /** Row by row, for real light. */
     public final float[] white;
     /** How far above white the light can get before the soft shoulder brings it back. */
@@ -20,19 +20,25 @@ public final class Plan {
     /** The look as a cube of colours, or null. */
     public final Cube look;
     public final float[] air;
+    /** The light that spills over from bright places, or null, and the colour it is given: the photo's own white balance, the glow's warmth and the exposure, in one matrix, row by row. */
+    public final Bloom bloom;
+    public final float[] spill = new float[9];
 
     /** The spots, eight numbers each and more, laid out the way the graphics code wants them. */
     public final int spots;
     public final float[] place = new float[Spot.MOST * 4], bend = new float[Spot.MOST * 4], pick = new float[Spot.MOST * 4], more = new float[Spot.MOST * 4], by1 = new float[Spot.MOST * 4], by2 = new float[Spot.MOST * 4];
 
-    /** @param look the edit's look, already loaded, or null @param aspect width over height of the photo as it was taken */
-    public Plan(Edit e, Cube look, float[] air, double aspect) {
+    public Plan(Edit e, Cube look, float[] air, double aspect) { this(e, look, air, aspect, null); }
+
+    /** @param look the edit's look, already loaded, or null @param aspect width over height of the photo as it was taken @param bloom the spilled light, when the edit wants any */
+    public Plan(Edit e, Cube look, float[] air, double aspect, Bloom bloom) {
         exposure = e.get(Dial.EXPOSURE) / 100 * 2.5f; highlights = s(e, Dial.HIGHLIGHTS); shadows = s(e, Dial.SHADOWS); texture = s(e, Dial.TEXTURE); clarity = s(e, Dial.CLARITY); haze = s(e, Dial.HAZE);
         sharpen = s(e, Dial.SHARPEN); noise = s(e, Dial.NOISE); colourNoise = s(e, Dial.COLOUR_NOISE); vibrance = s(e, Dial.VIBRANCE); saturation = s(e, Dial.SATURATION);
         grain = s(e, Dial.GRAIN); grainCells = (float) (1700 * Math.pow(2, -s(e, Dial.GRAIN_SIZE))); vignette = s(e, Dial.VIGNETTE);
         white = Colour.whiteBalance(s(e, Dial.WARMTH), s(e, Dial.TINT));
         float most = 0; for (int i = 0; i < 3; i++) most = Math.max(most, white[i * 3] + white[i * 3 + 1] + white[i * 3 + 2]);
         peak = most; this.look = e.lookStrength > 0 ? look : null; lookStrength = e.lookStrength / 100; this.air = air;
+        this.bloom = bloom; glow = s(e, Dial.GLOW); float[] warm = Bloom.tint(s(e, Dial.GLOW_WARMTH)); float more_ = (float) Math.pow(2, exposure); for (int i = 0; i < 9; i++) spill[i] = white[i] * warm[i / 3] * more_;
         tones = tones(e); hues = hues(e);
         for (int i = 0; i < 3; i++) {
             double h = Math.toRadians(e.grade[i][0]), a = e.grade[i][1] / 100 * .09;
@@ -51,7 +57,7 @@ public final class Plan {
             for (int k = 0; k < 3; k++) more[i + k] = g[k * 3] + g[k * 3 + 1] + g[k * 3 + 2];
             more[i + 3] = s.outside ? 1 : 0;
             by1[i] = s.by[Spot.Does.LIGHT.ordinal()] / 100 * 2; by1[i + 1] = s.by[Spot.Does.CONTRAST.ordinal()] / 100; by1[i + 2] = s.by[Spot.Does.HIGHLIGHTS.ordinal()] / 100; by1[i + 3] = s.by[Spot.Does.SHADOWS.ordinal()] / 100;
-            by2[i] = s.by[Spot.Does.COLOUR.ordinal()] / 100; by2[i + 1] = s.by[Spot.Does.CLARITY.ordinal()] / 100;
+            by2[i] = s.by[Spot.Does.COLOUR.ordinal()] / 100; by2[i + 1] = s.by[Spot.Does.CLARITY.ordinal()] / 100; by2[i + 2] = s.by[Spot.Does.GLOW.ordinal()] / 100; by2[i + 3] = s.by[Spot.Does.HAZE.ordinal()] / 100;
             n++;
         }
         spots = n;

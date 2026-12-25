@@ -73,7 +73,7 @@ private fun Home(shared: MutableState<Uri?>, m: ShotModel = viewModel(), edit: E
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { camera = it; refused = !it }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) m.openPhoto(it) }
     val finish = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) edit.open(ToFinish(it)) }
-    LaunchedEffect(m, edit) { edit.finder = m::onPhone }
+    remember(m, edit) { m.looks = edit.store; edit.finder = m::onPhone; true }
     // A photo from another app is opened at once, unless a finish would be lost. While a copy is being saved it waits.
     LaunchedEffect(Unit) { edit.takeUp() }
     val free = edit.awake && !edit.opening && edit.saving == null; val loses = shared.value != null && free && edit.unsaved
@@ -91,7 +91,7 @@ private fun Home(shared: MutableState<Uri?>, m: ShotModel = viewModel(), edit: E
         when {
             edit.original != null || edit.opening -> EditScreen(edit) { edit.close(); if (m.stage is Stage.Taken) m.afterTaken() }
             m.opened != null -> PhotoScreen(m) { edit.open(it) }
-            camera -> CameraScreen(m, onSettings = { settings = true }, onPhotos = { choosing = true }) { edit.open(it) }
+            camera -> CameraScreen(m, edit.loaded, onSettings = { settings = true }, onPhotos = { choosing = true }) { edit.open(it) }
             else -> Welcome(refused, onAllow = {
                 if (refused) context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) else ask.launch(Manifest.permission.CAMERA)
             }, onPhotos = { choosing = true }, onSettings = { settings = true })

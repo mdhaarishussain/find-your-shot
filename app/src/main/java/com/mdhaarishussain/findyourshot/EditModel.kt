@@ -16,11 +16,13 @@ import com.mdhaarishussain.findyourshot.core.Box
 import com.mdhaarishussain.findyourshot.core.Finder
 import com.mdhaarishussain.findyourshot.core.Rgb
 import com.mdhaarishussain.findyourshot.core.Thing
+import com.mdhaarishussain.findyourshot.core.edit.Bloom
 import com.mdhaarishussain.findyourshot.core.edit.Colour
 import com.mdhaarishussain.findyourshot.core.edit.Cutout
 import com.mdhaarishussain.findyourshot.core.edit.Develop
 import com.mdhaarishussain.findyourshot.core.edit.Dial
 import com.mdhaarishussain.findyourshot.core.edit.Edit
+import com.mdhaarishussain.findyourshot.core.edit.Exif
 import com.mdhaarishussain.findyourshot.core.edit.Finish
 import com.mdhaarishussain.findyourshot.core.edit.Finishes
 import com.mdhaarishussain.findyourshot.core.edit.Heal
@@ -28,6 +30,7 @@ import com.mdhaarishussain.findyourshot.core.edit.Looks
 import com.mdhaarishussain.findyourshot.core.edit.Maps
 import com.mdhaarishussain.findyourshot.core.edit.Masks
 import com.mdhaarishussain.findyourshot.core.edit.Plan
+import com.mdhaarishussain.findyourshot.core.edit.Print
 import com.mdhaarishussain.findyourshot.core.edit.Repair
 import com.mdhaarishussain.findyourshot.core.edit.Shape
 import com.mdhaarishussain.findyourshot.core.edit.Spot
@@ -40,8 +43,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.max
 
-/** A photo to finish: where it is, how it lies, and what has been decided about it already. */
-class ToFinish(val photo: Uri, val turn: Int? = null, val shape: Shape? = null, val kept: Kept? = null, val own: File? = null, val draft: EditStore.Draft? = null)
+/** A photo to finish: where it is, how it lies, and what has been decided about it already, like the look that the camera was set to. */
+class ToFinish(val photo: Uri, val turn: Int? = null, val shape: Shape? = null, val kept: Kept? = null, val own: File? = null, val draft: EditStore.Draft? = null, val look: String? = null)
 
 /** The open photo and everything done to it. */
 class EditModel(private val app: Application) : AndroidViewModel(app) {
@@ -103,11 +106,11 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
                         val lasts = runCatching { app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }.isSuccess
                         if (!lasts) { val f = store.photoFile(new); (app.contentResolver.openInputStream(uri) ?: throw java.io.IOException("gone")).use { i -> f.outputStream().use { i.copyTo(it) } }; uri = Uri.fromFile(f) }
                     }
-                    o = Original.open(app, uri, j.turn); val e = j.draft?.edit ?: j.kept?.let { store.edit(it.id) } ?: Edit().also { if (j.shape != null) it.shape = j.shape.copy() }; store.cube(e.look); e
+                    o = Original.open(app, uri, j.turn); val e = j.draft?.edit ?: j.kept?.let { store.edit(it.id) } ?: Edit().also { if (j.shape != null) it.shape = j.shape.copy(); it.look = j.look }; store.cube(e.look); e
                 }
-                val p = o!!; val b = withContext(Dispatchers.IO) { p.small(SHOWN) }; val r = withContext(Dispatchers.Default) { Pictures.rgb(b) }; val m = withContext(Dispatchers.Default) { Maps(r) }
-                leaveBehind(); chip.photo(b, m); id = new; maps = m; small = r; table = b; kept = j.kept; asked = false; chosen = -1; repair = -1; turn = j.turn; things = emptyList(); ideas = emptyList(); idea = -1; lastIdea = -1; strength = 100f; looks = emptyMap()
-                past.clear(); past.add(Step(e, -1, 100f)); at = 0; steps = 1; edit = e; clean = if (j.draft != null) null else e; original = p; o = null; opening = false; reopening = null; redrawMasks(null, e); remend(null, e)
+                val p = o!!; val b = withContext(Dispatchers.IO) { p.small(SHOWN) }; val day = withContext(Dispatchers.IO) { day(p) }; val r = withContext(Dispatchers.Default) { Pictures.rgb(b) }; val m = withContext(Dispatchers.Default) { Maps(r) }
+                leaveBehind(); chip.photo(b, m); id = new; maps = m; small = r; table = b; kept = j.kept; asked = false; chosen = -1; repair = -1; turn = j.turn; things = emptyList(); ideas = emptyList(); idea = -1; lastIdea = -1; strength = 100f; looks = emptyMap(); bloom = null; wanted = null; film = j.look
+                past.clear(); past.add(Step(e, -1, 100f)); at = 0; steps = 1; edit = e; clean = if (j.draft != null) null else e; original = p; taken = day; o = null; opening = false; reopening = null; redrawMasks(null, e); remend(null, e); reglow(e)
                 if (j.kept == null) think(b, apply = j.draft == null)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { Log.e(ShotModel.TAG, "open", e); opening = false; reopening = null; message = if (again) "The photo for this finish is gone, so it can't be opened." else "That photo couldn't be opened." } catch (e: OutOfMemoryError) { opening = false; reopening = null; message = "That photo is too big for this phone's memory." } finally { o?.close() }
         }
@@ -129,6 +132,13 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
     /** Goes on where [putDown] left off, when there is something. */
     fun takeUp() { if (awake) return; viewModelScope.launch { val d = withContext(Dispatchers.IO) { runCatching { store.tidy(began, store.waiting()) }; store.takeUp() }; awake = true; if (d == null) return@launch; if (original == null && !opening) { open(ToFinish(d.photo, d.turn, kept = d.kept, draft = d)); message = "Here's the photo you were working on." } else withContext(Dispatchers.IO) { runCatching { store.putBack(d) } } } }
 
+    /** From the photo itself, or else from the gallery, which knows when a photo without a date came to the phone. */
+    private fun day(o: Original): String? {
+        Exif.date(o.exif)?.takeIf(Print::dated)?.let { return it }
+        val at = runCatching { if (o.uri.scheme == "file") o.uri.path?.let { File(it).lastModified() } else app.contentResolver.query(o.uri, null, null, null, null)?.use { c -> if (!c.moveToFirst()) null else listOf("datetaken" to 1L, "last_modified" to 1L, "date_modified" to 1000L).firstNotNullOfOrNull { (n, k) -> c.getColumnIndex(n).takeIf { it >= 0 && !c.isNull(it) }?.let { c.getLong(it) * k }?.takeIf { it > 0 } } } }.getOrNull() ?: return null
+        return java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date(at)).takeIf(Print::dated)
+    }
+
     /** A photo that this app saved itself can always be read again. */
     private fun ours(uri: Uri) = uri.authority == android.provider.MediaStore.AUTHORITY && runCatching { app.contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.OWNER_PACKAGE_NAME), null, null, null)?.use { it.moveToFirst() && it.getString(0) == app.packageName } }.getOrNull() == true
 
@@ -144,7 +154,11 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
             // The finder works on a picture of 640 pixels. Places are kept as shares of the photo.
             find(b)
             val l = withContext(Dispatchers.Default) { Finishes.suggest(seen(), seenThings()) }
-            ideas = l; if (apply && l.isNotEmpty() && edit.plain()) use(0)
+            // Spots are placed on the photo as it is cut now, but they belong to the photo as it was taken.
+            if (!edit.shape.untouched()) original?.let { o -> val w = Warp(edit.shape, o.w, o.h); l.forEach { f -> val s = f.edit.spots.map { it.onto(w) }; f.edit.spots.clear(); f.edit.spots.addAll(s) } }
+            // A look that was chosen in the camera stays on whatever the idea is.
+            if (film != null) l.forEach { it.edit.look = film }
+            ideas = l; if (apply && l.isNotEmpty() && (edit.plain() || film != null && edit.copy().also { it.look = null }.plain())) use(0)
         } finally { thinking = false }
     }
 
@@ -158,20 +172,20 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun seenThings(): List<Thing> { val o = original ?: return things; if (edit.shape.untouched()) return things; val w = Warp(edit.shape, o.w, o.h); return things.map { t -> val c = listOf(w.output(t.box.x0, t.box.y0), w.output(t.box.x1, t.box.y0), w.output(t.box.x1, t.box.y1), w.output(t.box.x0, t.box.y1)); Thing(t.name, t.sure, Box(c.minOf { it[0] }, c.minOf { it[1] }, c.maxOf { it[0] }, c.maxOf { it[1] })) } }
 
-    private var lastIdea = -1
-    fun use(i: Int) { val f = ideas.getOrNull(i) ?: return; if (saving != null) return; idea = i; lastIdea = i; strength = 100f; put(edit.copy().also { it.takeFinish(f.edit, 1f) }); settle() }
+    private var lastIdea = -1; private var film: String? = null
+    fun use(i: Int) { val f = ideas.getOrNull(i) ?: return; if (saving != null) return; idea = i; lastIdea = i; strength = 100f; put(edit.copy().also { it.takeIdea(f.edit, 1f) }); if (chosen >= edit.spots.size) chosen = -1; settle() }
     fun nextIdea() { if (ideas.isNotEmpty()) use((lastIdea + 1) % ideas.size) }
-    fun howMuch(v: Float) { val f = ideas.getOrNull(idea) ?: return; if (saving != null) return; strength = v; put(edit.copy().also { it.takeFinish(f.edit, v / 100) }) }
+    fun howMuch(v: Float) { val f = ideas.getOrNull(idea) ?: return; if (saving != null) return; strength = v; put(edit.copy().also { it.takeIdea(f.edit, v / 100); if (film != null) it.lookStrength = f.edit.lookStrength }) }
 
     // ---- changing ----
 
     /** Changes the edit at once. One step for undo is made by [settle], when the finger lifts. */
     fun change(what: (Edit) -> Unit) {
         if (saving != null) return
-        val e = edit.copy(); what(e); if (idea >= 0 && !e.sameFinish(edit)) idea = -1                 // from here on it is the person's own finish
+        val e = edit.copy(); what(e); if (idea >= 0 && (!e.sameFinish(edit) || e.made() != edit.made())) idea = -1                 // from here on it is the person's own finish
         put(e)
     }
-    private fun put(e: Edit) { saved = null; redrawMasks(edit, e); remend(edit, e); edit = e }
+    private fun put(e: Edit) { saved = null; redrawMasks(edit, e); remend(edit, e); reglow(e); edit = e }
     /** Takes back what a finger did that turned out to be the first of two. */
     fun drop() { past.getOrNull(at)?.let { put(it.edit); idea = it.idea; strength = it.strength } }
 
@@ -184,16 +198,28 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
     fun redo() { if (canRedo) go(at + 1) }
     private fun go(i: Int) { if (saving != null) return; val p = past[i]; val e = p.edit; put(e); at = i; idea = p.idea; strength = p.strength; if (chosen >= e.spots.size) chosen = -1; if (repair >= e.repairs.size) repair = -1 }
 
-    fun startOver() { lastIdea = -1; change { val c = Edit(); it.takeFinish(c, 1f); it.shape = Shape(); it.spots.clear(); it.repairs.clear() }; settle() }
+    fun startOver() { lastIdea = -1; change { val c = Edit(); it.takeFinish(c, 1f); it.shape = Shape(); it.spots.clear(); it.repairs.clear(); it.print = Print() }; settle() }
 
     /** Light, colour and detail taken along to another photo. */
     var copied by mutableStateOf<Edit?>(null); private set
-    fun copyFinish() { copied = Edit().also { it.takeFinish(edit, 1f) }; message = "Copied. Open another photo and choose Use the copied finish." }
-    fun useCopied() { val c = copied ?: return; change { it.takeFinish(c, 1f) }; settle() }
+    fun copyFinish() { copied = Edit().also { it.takeFinish(edit, 1f); it.print = edit.print.copy() }; message = "Copied. Open another photo and choose Use the copied finish." }
+    fun useCopied() { val c = copied ?: return; change { it.takeFinish(c, 1f); it.print = c.print.copy() }; settle() }
 
     // ---- numbers for drawing ----
 
-    fun plan(e: Edit): Plan? { val o = original ?: return null; val m = maps ?: return null; return Plan(e, store.cube(e.look), m.air, o.w.toDouble() / o.h) }
+    fun plan(e: Edit): Plan? { val o = original ?: return null; val m = maps ?: return null; return Plan(e, store.cube(e.look), m.air, o.w.toDouble() / o.h, if (Bloom.wanted(e)) bloom else null) }
+
+    /** The light that spills over from bright places. It is made beside the drawing because it takes a moment, and until the newest is ready the one before is shown. */
+    var bloom by mutableStateOf<Bloom?>(null); private set
+    private var wanted: Bloom.Kind? = null; private var glowing: Job? = null
+    private fun glow(e: Edit): Bloom.Kind? { val o = original ?: return null; return if (Bloom.wanted(e)) Bloom.Kind(e, Warp(e.shape, o.w, o.h)) else null }
+    private fun reglow(e: Edit) {
+        val k = glow(e) ?: return; wanted = k; if (bloom?.kind == k || glowing?.isActive == true) return
+        glowing = viewModelScope.launch { while (true) { val q = wanted ?: break; val s = small ?: break; if (bloom?.kind == q) break; val b = withContext(Dispatchers.Default) { Bloom(s, q) }; if (small === s) bloom = b } }
+    }
+
+    /** When the photo was taken, the way a photo writes it down, or null when nothing says so. */
+    var taken by mutableStateOf<String?>(null); private set
 
     private fun redrawMasks(was: Edit?, now: Edit) {
         val o = original ?: return; val photo = small ?: return; val s = Masks.size(o.w, o.h)
@@ -240,7 +266,7 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
         if (kind == Spot.Kind.SUBJECT && box != null) { s.soft = .5f; s.box = floatArrayOf(box.x0.toFloat(), box.y0.toFloat(), box.x1.toFloat(), box.y1.toFloat()); s.x = box.cx().toFloat(); s.y = box.cy().toFloat() }
         change { it.spots.add(s) }; settle(); chosen = edit.spots.size - 1
     }
-    fun spot(what: (Spot) -> Unit) { val i = chosen; if (i in edit.spots.indices) change { what(it.spots[i]) } }
+    fun spot(what: (Spot) -> Unit) { val i = chosen; if (i in edit.spots.indices) change { val s = it.spots[i]; what(s); if (s != edit.spots[i]) s.made = false } }
     fun removeSpot() { val i = chosen; if (i in edit.spots.indices) { chosen = -1; change { it.spots.removeAt(i) }; settle() } }
 
     /** The average colour around a place, the way a colour point compares it. */
@@ -334,15 +360,15 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
     /** @param over replace the copy that this finish was saved to before, never the photo itself */
     fun save(over: Boolean = false) {
         val o = original ?: return; if (saving != null || opening) return
-        val e = edit.copy(); val p = plan(e) ?: return; val which = id; val before = kept?.copy; saving = 0f; saved = null
+        val e = edit.copy(); val m = maps ?: return; val s = small ?: return; val which = id; val before = kept?.copy; saving = 0f; saved = null
         viewModelScope.launch {
             try {
                 drawing?.join()
                 val (k, remembered) = withContext(Dispatchers.IO) {
                     // A copy that another finish started from has to stay.
                     val old = if (over && before != null && store.all().none { number(it.photo) == number(before) }) before else null
-                    val w = Warp(e.shape, o.w, o.h); o.hold()
-                    val u = try { Pictures.finished(app, old) { out -> chip.save(o, p, w, Mender.of(e.repairs, o.w, o.h, all = true) { q -> o.part(q) }, out) { f -> saving = f } } } finally { o.letGo() }
+                    val w = Warp(e.shape, o.w, o.h); val g = glow(e); val p = Plan(e, store.cube(e.look), m.air, o.w.toDouble() / o.h, if (g == null) null else bloom?.takeIf { it.kind == g } ?: Bloom(s, g)); val stamp = taken?.takeIf { e.print.date }?.let { Print.Stamp(it, w.outW(), w.outH()) }; o.hold()
+                    val u = try { Pictures.finished(app, old) { out -> chip.save(o, p, w, Mender.of(e.repairs, o.w, o.h, all = true) { q -> o.part(q) }, e.print, stamp, out) { f -> saving = f } } } finally { o.letGo() }
                     val t = runCatching { Pictures.scaled(Pictures.open(app, u, 480), 320) }.getOrNull(); val k = Kept(which, o.uri, turn, u, System.currentTimeMillis()); k to runCatching { store.keep(k, e, t) }.isSuccess
                 }
                 kept = k; clean = e; saved = k.copy; withContext(Dispatchers.IO) { store.dropDraft(which) }; recall()
@@ -358,8 +384,8 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Draws a test picture on the chip and by plain arithmetic, and says how far apart they are. */
     suspend fun chipCheck(b: Bitmap): String = withContext(Dispatchers.Default) {
-        val s = Pictures.scaled(b, 320); val r = Pictures.rgb(s); val m = Maps(r); val e = Edit(); e.set(Dial.EXPOSURE, 25.0).set(Dial.SHADOWS, 60.0).set(Dial.HIGHLIGHTS, -50.0).set(Dial.WARMTH, 30.0).set(Dial.VIBRANCE, 40.0).set(Dial.CLARITY, 40.0); e.grade[0] = floatArrayOf(230f, 40f, 0f); e.bands[3][0] = 40f; e.look = "latesun"
-        val p = Plan(e, store.cube(e.look), m.air, r.w.toDouble() / r.h); val w = Warp(e.shape, r.w, r.h); val t = System.nanoTime()
+        val s = Pictures.scaled(b, 320); val r = Pictures.rgb(s); val m = Maps(r); val e = Edit(); e.set(Dial.EXPOSURE, 25.0).set(Dial.SHADOWS, 60.0).set(Dial.HIGHLIGHTS, -50.0).set(Dial.WARMTH, 30.0).set(Dial.VIBRANCE, 40.0).set(Dial.CLARITY, 40.0); e.grade[0] = floatArrayOf(230f, 40f, 0f); e.set(Dial.GLOW, 40.0); e.bands[3][0] = 40f; e.look = "latesun"
+        val w = Warp(e.shape, r.w, r.h); val p = Plan(e, store.cube(e.look), m.air, r.w.toDouble() / r.h, Bloom(r, Bloom.Kind(e, w))); val t = System.nanoTime()
         val a = try { chip.tryOut(s, m, p, w) } catch (x: Exception) { return@withContext "Editing: failed, ${x.message}" }; val ms = (System.nanoTime() - t) / 1_000_000; val c = Develop.picture(r, p, m, w); var worst = 0; var sum = 0L
         for (i in 0 until r.w * r.h) for (k in 0..2) { val d = kotlin.math.abs((a[i * 4 + k].toInt() and 255) - (c.px[i * 3 + k].toInt() and 255)); worst = max(worst, d); sum += d }
         "Editing: ${chip.about}\nColour check: at most $worst of 255 off, ${"%.2f".format(java.util.Locale.ROOT, sum / (r.w * r.h * 3.0))} on average, $ms ms"

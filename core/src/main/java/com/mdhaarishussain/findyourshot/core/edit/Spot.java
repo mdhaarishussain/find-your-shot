@@ -8,7 +8,7 @@ import java.util.List;
 public final class Spot {
     public enum Kind { POINT, ROUND, LINE, BRUSH, SUBJECT }
     /** What can be changed in a spot, in this order in {@link #by}. */
-    public enum Does { LIGHT, CONTRAST, HIGHLIGHTS, SHADOWS, WARMTH, TINT, COLOUR, CLARITY }
+    public enum Does { LIGHT, CONTRAST, HIGHLIGHTS, SHADOWS, WARMTH, TINT, COLOUR, CLARITY, GLOW, HAZE }
     /** The graphics side has room for this many. */
     public static final int MOST = 8;
 
@@ -29,6 +29,8 @@ public final class Spot {
     public float[] colour = {.5f, 0, 0};
     /** Works on everything but the spot. */
     public boolean outside;
+    /** Brought by an idea and not touched by the person since, so the next idea may take it away again. */
+    public boolean made;
     public float[] by = new float[Does.values().length];
     public List<Stroke> strokes = new ArrayList<>();
     /** Subject only: the box the subject was looked for in, 0 to 1 across the photo. */
@@ -45,8 +47,18 @@ public final class Spot {
     }
 
     public Spot copy() {
-        Spot s = new Spot(); s.kind = kind; s.x = x; s.y = y; s.rx = rx; s.ry = ry; s.turn = turn; s.x2 = x2; s.y2 = y2; s.soft = soft; s.reach = reach; s.colour = colour.clone(); s.outside = outside; s.by = by.clone(); s.box = box == null ? null : box.clone();
+        Spot s = new Spot(); s.kind = kind; s.x = x; s.y = y; s.rx = rx; s.ry = ry; s.turn = turn; s.x2 = x2; s.y2 = y2; s.soft = soft; s.reach = reach; s.colour = colour.clone(); s.outside = outside; s.made = made; s.by = by.clone(); s.box = box == null ? null : box.clone();
         for (Stroke k : strokes) s.strokes.add(k.copy());
+        return s;
+    }
+
+    /** The same spot for the photo as it was taken, when this one was placed on the finished photo. */
+    public Spot onto(Warp w) {
+        Spot s = copy(); double[] p = w.source(x, y), q; s.x = (float) p[0]; s.y = (float) p[1];
+        if (kind == Kind.LINE) { q = w.source(x2, y2); s.x2 = (float) q[0]; s.y2 = (float) q[1]; }
+        double from = Math.max(w.outW(), w.outH()), to = Math.max(w.w, w.h), t = Math.toRadians(turn), k = .05; q = w.source(x + k * Math.cos(t) * from / w.outW(), y + k * Math.sin(t) * from / w.outH());
+        double dx = (q[0] - p[0]) * w.w / to, dy = (q[1] - p[1]) * w.h / to, far = Math.hypot(dx, dy) / k; s.turn = (float) Math.toDegrees(Math.atan2(dy, dx)); s.rx = (float) (rx * far); s.ry = (float) (ry * far);
+        if (box != null) { com.mdhaarishussain.findyourshot.core.Box b = w.needs(box[0], box[1], box[2], box[3]); s.box = new float[] {(float) Math.max(0, b.x0), (float) Math.max(0, b.y0), (float) Math.min(1, b.x1), (float) Math.min(1, b.y1)}; }
         return s;
     }
 
@@ -58,7 +70,7 @@ public final class Spot {
     @Override public boolean equals(Object o) {
         if (!(o instanceof Spot)) return false;
         Spot s = (Spot) o;
-        return sameMask(s) && x == s.x && y == s.y && rx == s.rx && ry == s.ry && turn == s.turn && x2 == s.x2 && y2 == s.y2 && soft == s.soft && reach == s.reach && outside == s.outside && Arrays.equals(colour, s.colour) && Arrays.equals(by, s.by);
+        return sameMask(s) && x == s.x && y == s.y && rx == s.rx && ry == s.ry && turn == s.turn && x2 == s.x2 && y2 == s.y2 && soft == s.soft && reach == s.reach && outside == s.outside && made == s.made && Arrays.equals(colour, s.colour) && Arrays.equals(by, s.by);
     }
     @Override public int hashCode() { return java.util.Objects.hash(kind, x, y, rx, ry, turn, x2, y2, soft, reach, outside, Arrays.hashCode(by), strokes); }
 }

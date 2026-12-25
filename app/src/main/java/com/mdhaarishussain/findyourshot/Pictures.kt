@@ -14,6 +14,8 @@ import android.provider.MediaStore
 import com.mdhaarishussain.findyourshot.core.Box
 import com.mdhaarishussain.findyourshot.core.Rgb
 import com.mdhaarishussain.findyourshot.core.Upright
+import com.mdhaarishussain.findyourshot.core.edit.Cube
+import com.mdhaarishussain.findyourshot.core.edit.JpegWriter
 import com.mdhaarishussain.findyourshot.core.edit.Shape
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -57,6 +59,19 @@ object Pictures {
 
     fun save(context: Context, b: Bitmap): Uri = write(context) { b.compress(Bitmap.CompressFormat.JPEG, 95, it) }
     fun saveWhole(context: Context, jpeg: ByteArray): Uri = write(context, " whole") { it.write(jpeg) }
+
+    /** Keeps a second copy as it looks through a look, strip by strip, so that no second photo has to fit in memory. */
+    fun saveThrough(context: Context, b: Bitmap, look: Cube, name: String): Uri = write(context, " " + name.replace(Regex("[^\\p{L}\\p{N} -]"), "").trim().take(24)) { o ->
+        val w = b.width; val rows = 256; val hands = Runtime.getRuntime().availableProcessors().coerceIn(1, 4); val out = java.io.BufferedOutputStream(o, 1 shl 17)
+        JpegWriter(out, w, b.height, 95, null, hands).use { j -> var y = 0; val px = IntArray(w * rows); val strip = ByteArray(w * rows * 4); while (y < b.height) { val n = minOf(rows, b.height - y); b.getPixels(px, 0, w, 0, y, w, n); through(px, w * n, look, hands) { i, c -> strip[i * 4] = (c shr 16).toByte(); strip[i * 4 + 1] = (c shr 8).toByte(); strip[i * 4 + 2] = c.toByte() }; j.strip(strip, n); y += n }; j.finish() }; out.flush()
+    }
+
+    /** A small picture through a look, for the screen. */
+    fun through(b: Bitmap, look: Cube): Bitmap { val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); through(px, px.size, look, 4) { i, c -> px[i] = c }; return Bitmap.createBitmap(px, b.width, b.height, Bitmap.Config.ARGB_8888) }
+
+    private inline fun through(px: IntArray, n: Int, look: Cube, hands: Int, crossinline put: (Int, Int) -> Unit) {
+        val one = (n + hands - 1) / hands; val l = (0 until hands).map { h -> kotlin.concurrent.thread { val c = FloatArray(4); for (i in h * one until minOf(n, (h + 1) * one)) { val p = px[i]; look.at((p shr 16 and 255) / 255f, (p shr 8 and 255) / 255f, (p and 255) / 255f, c); put(i, (255 shl 24) or ((c[0] * 255 + .5f).toInt() shl 16) or ((c[1] * 255 + .5f).toInt() shl 8) or (c[2] * 255 + .5f).toInt()) } } }; l.forEach { it.join() }
+    }
 
     /** Writes a finished copy. @param over a copy that this app saved before and that may be replaced */
     fun finished(context: Context, over: Uri?, fill: (java.io.OutputStream) -> Unit): Uri {

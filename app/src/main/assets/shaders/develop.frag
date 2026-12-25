@@ -10,6 +10,9 @@ uniform sampler2D wideMap, closeMap, tones, hues, speck;
 uniform sampler2D look;       // the table of a look, its layers of blue side by side
 uniform ivec2 lookGrid;       // points along each side, layers in a row
 uniform sampler2DArray masks;
+uniform sampler2D bloom;      // the light that spills over from bright places, a small picture
+uniform float glow, glows;    // how much of it, and 1 when there is such a picture
+uniform mat3 spill;           // its colour: white balance, warmth of the glow and exposure
 uniform mat3 toSource;
 uniform vec4 tile;
 uniform vec2 corner, full;    // this tile's first pixel, and the size of the finished photo, in pixels
@@ -75,6 +78,14 @@ float covers(int i, vec2 s, vec3 lab) {
 vec2 layer(int k, vec2 at) { return (at + .5 + float(lookGrid.x) * vec2(k % lookGrid.y, k / lookGrid.y)) / vec2(textureSize(look, 0)); }
 vec3 looked(vec3 c) { vec3 q = clamp(c, 0., 1.) * float(lookGrid.x - 1); int k = min(int(q.b), lookGrid.x - 2); return mix(texture(look, layer(k, q.rg)).rgb, texture(look, layer(k + 1, q.rg)).rgb, q.b - float(k)); }
 
+// Read with a cubic spline, in four steps instead of sixteen, because the small picture is much coarser than the photo.
+vec3 spilled(vec2 s) {
+    vec2 n = vec2(textureSize(bloom, 0)), p = s * n - .5, i = floor(p), f = p - i, g = 1. - f;
+    vec2 w0 = g * g * g / 6., w1 = (4. - 6. * f * f + 3. * f * f * f) / 6., w3 = f * f * f / 6., w2 = 1. - w0 - w1 - w3, a = w0 + w1, b = w2 + w3;
+    vec2 lo = (i - .5 + w1 / a) / n, hi = (i + 1.5 + w3 / b) / n;
+    return (textureLod(bloom, lo, 0.).rgb * a.x + textureLod(bloom, vec2(hi.x, lo.y), 0.).rgb * b.x) * a.y + (textureLod(bloom, vec2(lo.x, hi.y), 0.).rgb * a.x + textureLod(bloom, hi, 0.).rgb * b.x) * b.y;
+}
+
 void main() {
     vec2 out01 = tile.xy + at * tile.zw;
     vec3 q3 = toSource * vec3(out01, 1.); vec2 s = q3.xy / q3.z;
@@ -84,18 +95,18 @@ void main() {
     float wide = a.x * l + a.y, mid = a.z * l + a.w, close = b.x * l + b.y, clear = clamp(b.z * l + b.w, .1, 1.);
 
     // The spots add up
-    float stops = 0., contrast = 0., hi = highlights, sh = shadows, colour = 0., clar = clarity; vec3 gel = vec3(1.); float shown = 0.;
+    float stops = 0., contrast = 0., hi = highlights, sh = shadows, colour = 0., clar = clarity, shine = glow, fog = haze; vec3 gel = vec3(1.); float shown = 0.;
     if (spots > 0) {
         vec3 lab = toLab(c);
         for (int i = 0; i < spots; i++) {
             float k = covers(i, s, lab);
-            stops += k * by1[i].x; contrast += k * by1[i].y; hi += k * by1[i].z; sh += k * by1[i].w; colour += k * by2[i].x; clar += k * by2[i].y;
+            stops += k * by1[i].x; contrast += k * by1[i].y; hi += k * by1[i].z; sh += k * by1[i].w; colour += k * by2[i].x; clar += k * by2[i].y; shine += k * by2[i].z; fog += k * by2[i].w;
             gel *= 1. + k * (more[i].rgb - 1.);
             if (i == show) shown = k;
         }
     }
 
-    hi = max(-1.25, hi); sh = min(1.9, sh);
+    hi = max(-1.25, hi); sh = min(1.9, sh); fog = clamp(fog, -1., 1.);
 
     // Detail
     if (clar != 0. || texture_ != 0. || sharpen > 0.) {
@@ -110,10 +121,10 @@ void main() {
     }
 
     // Haze
-    if (haze != 0.) {
+    if (fog != 0.) {
         float w = pow(max(wide, 0.), 2.4), ya = dot(air, LUMA);
-        if (haze > 0.) { float k = max(.18, 1. - haze * .9 * (1. - clear)); c = max((c - air * (1. - k)) / k, 0.); w = max((w - ya * (1. - k)) / k, 0.); }
-        else { float k = -haze * (.25 + .6 * (1. - clear)); c += ((air * .4 + ya * .6) * .85 - c) * k; w += (ya * .85 - w) * k; }
+        if (fog > 0.) { float k = max(.18, 1. - fog * .9 * (1. - clear)); c = max((c - air * (1. - k)) / k, 0.); w = max((w - ya * (1. - k)) / k, 0.); }
+        else { float k = -fog * (.25 + .6 * (1. - clear)); c += ((air * .4 + ya * .6) * .85 - c) * k; w += (ya * .85 - w) * k; }
         wide = light(w);
     }
 
@@ -123,6 +134,9 @@ void main() {
     c *= exp2(e + rim + lift(base, sh) + tame(base, hi));
     float up = peak * top3(gel) * exp2(max(0., e + rim + max(0., tame(1., hi)))), most = top3(c);
     if (up > 1.0001 && most > 0.) { vec4 v = shoulder(vec4(c, most), up); c = .5 * c * (v.w / most) + .5 * v.rgb; }
+
+    // Glow
+    if (glows > 0. && shine > 0.) { vec3 g = 1. - exp(-min(2., shine) * max(spill * spilled(s), 0.)); c += g * max(1. - c, 0.); }
 
     // Tone
     c = toFile(clamp(c, 0., 1.));

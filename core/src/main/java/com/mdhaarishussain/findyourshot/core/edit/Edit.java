@@ -28,20 +28,35 @@ public final class Edit {
     public float lookStrength = 100;
     public final List<Spot> spots = new ArrayList<>();
     public final List<Repair> repairs = new ArrayList<>();
+    /** The paper around the photo and the date in its corner. */
+    public Print print = new Print();
 
     public float get(Dial d) { return dials[d.ordinal()]; }
-    public Edit set(Dial d, double v) { dials[d.ordinal()] = (float) Math.max(d.least, Math.min(100, v)); return this; }
+    public Edit set(Dial d, double v) { dials[d.ordinal()] = (float) Math.max(d.least, Math.min(d.most, v)); return this; }
 
-    public Edit copy() { Edit e = new Edit(); e.takeFinish(this, 1); e.shape = shape.copy(); for (Spot s : spots) e.spots.add(s.copy()); e.repairs.addAll(repairs); return e; }
+    public Edit copy() { Edit e = new Edit(); e.takeFinish(this, 1); e.shape = shape.copy(); for (Spot s : spots) e.spots.add(s.copy()); e.repairs.addAll(repairs); e.print = print.copy(); return e; }
 
     /** Takes over the light, colour and detail of another edit, but not its cut, its spots or its repairs, which belong to one photo. */
     public void takeFinish(Edit o, float share) {
-        for (int i = 0; i < dials.length; i++) dials[i] = o.dials[i] * share;
+        for (Dial d : Dial.values()) dials[d.ordinal()] = o.get(d) * (d.kind ? 1 : share);
         for (int i = 0; i < 4; i++) curves[i] = share == 1 ? o.curves[i].copy() : blend(o.curves[i], share);
         for (int i = 0; i < bands.length; i++) for (int k = 0; k < 3; k++) bands[i][k] = o.bands[i][k] * share;
         for (int i = 0; i < 3; i++) { grade[i][0] = o.grade[i][0]; grade[i][1] = o.grade[i][1] * share; grade[i][2] = o.grade[i][2] * share; }
         gradeBalance = o.gradeBalance; look = o.look; lookStrength = o.lookStrength * share;
     }
+
+    /** Takes over an idea: its finish, and its spots in place of those that an earlier idea brought. The person's own spots stay. */
+    public void takeIdea(Edit idea, float share) {
+        takeFinish(idea, share); spots.removeIf(s -> s.made);
+        for (Spot s : idea.spots) if (spots.size() < Spot.MOST) { Spot c = s.copy(); c.made = true; for (int i = 0; i < c.by.length; i++) c.by[i] *= share; spots.add(c); }
+    }
+    /** The spots that an idea brought and nobody has touched. */
+    public List<Spot> made() { List<Spot> l = new ArrayList<>(); for (Spot s : spots) if (s.made) l.add(s); return l; }
+
+    /** Leaves only this one colour in the photo and takes the others out, or brings them back when they were out already. */
+    public void only(int band) { boolean on = only() == band; for (int i = 0; i < bands.length; i++) if (i != band) bands[i][1] = on ? 0 : -100; if (!on && bands[band][1] < 0) bands[band][1] = 0; }
+    /** The colour that was left alone by {@link #only(int)}, or -1. */
+    public int only() { int k = -1; for (int i = 0; i < bands.length; i++) if (bands[i][1] > -100) { if (k >= 0) return -1; k = i; } return k; }
 
     private static Curve blend(Curve c, float share) { Curve o = new Curve(new float[0]); for (float[] p : c.points) o.points.add(new float[] {p[0], p[0] + (p[1] - p[0]) * share}); return o; }
 
@@ -57,13 +72,13 @@ public final class Edit {
         return look == null || lookStrength == 0;
     }
 
-    public boolean untouched() { return plain() && shape.untouched() && spots.isEmpty() && repairs.isEmpty(); }
+    public boolean untouched() { return plain() && shape.untouched() && spots.isEmpty() && repairs.isEmpty() && print.untouched(); }
 
     @Override public boolean equals(Object x) {
         if (!(x instanceof Edit)) return false;
         Edit o = (Edit) x;
         return Arrays.equals(dials, o.dials) && shape.equals(o.shape) && Arrays.equals(curves, o.curves) && Arrays.deepEquals(bands, o.bands) && Arrays.deepEquals(grade, o.grade) && gradeBalance == o.gradeBalance
-            && java.util.Objects.equals(look, o.look) && lookStrength == o.lookStrength && spots.equals(o.spots) && repairs.equals(o.repairs);
+            && java.util.Objects.equals(look, o.look) && lookStrength == o.lookStrength && spots.equals(o.spots) && repairs.equals(o.repairs) && print.equals(o.print);
     }
     @Override public int hashCode() { return Arrays.hashCode(dials) * 31 + shape.hashCode(); }
 
@@ -78,9 +93,9 @@ public final class Edit {
         List<Object> s = new ArrayList<>();
         for (Spot k : spots) {
             List<Object> t = new ArrayList<>(); for (Spot.Stroke q : k.strokes) t.add(Json.map("r", q.r, "erase", q.erase, "path", new ArrayList<Object>(q.path)));
-            s.add(Json.map("kind", k.kind.name(), "at", row(k.x, k.y, k.rx, k.ry, k.turn, k.x2, k.y2, k.soft, k.reach), "colour", row(k.colour), "outside", k.outside, "by", row(k.by), "strokes", t, "box", k.box == null ? null : row(k.box)));
+            s.add(Json.map("kind", k.kind.name(), "at", row(k.x, k.y, k.rx, k.ry, k.turn, k.x2, k.y2, k.soft, k.reach), "colour", row(k.colour), "outside", k.outside, "made", k.made, "by", row(k.by), "strokes", t, "box", k.box == null ? null : row(k.box)));
         }
-        m.put("spots", s); List<Object> r = new ArrayList<>(); for (Repair k : repairs) r.add(row(k.x, k.y, k.r, k.fromX, k.fromY)); m.put("repairs", r);
+        m.put("spots", s); List<Object> r = new ArrayList<>(); for (Repair k : repairs) r.add(row(k.x, k.y, k.r, k.fromX, k.fromY)); m.put("repairs", r); if (!print.untouched()) m.put("print", Json.map("paper", print.paper.name(), "dark", print.dark, "date", print.date));
         return Json.write(m);
     }
 
@@ -102,7 +117,7 @@ public final class Edit {
             Object o = Json.get(m, "spots", i); Spot s = new Spot();
             try { s.kind = Spot.Kind.valueOf(String.valueOf(Json.get(o, "kind"))); } catch (IllegalArgumentException x) { continue; }
             float[] a = floats(Json.get(o, "at")); if (a.length < 9) continue;
-            s.x = a[0]; s.y = a[1]; s.rx = a[2]; s.ry = a[3]; s.turn = a[4]; s.x2 = a[5]; s.y2 = a[6]; s.soft = a[7]; s.reach = a[8]; s.outside = Boolean.TRUE.equals(Json.get(o, "outside"));
+            s.x = a[0]; s.y = a[1]; s.rx = a[2]; s.ry = a[3]; s.turn = a[4]; s.x2 = a[5]; s.y2 = a[6]; s.soft = a[7]; s.reach = a[8]; s.outside = Boolean.TRUE.equals(Json.get(o, "outside")); s.made = Boolean.TRUE.equals(Json.get(o, "made"));
             float[] c = floats(Json.get(o, "colour")), v = floats(Json.get(o, "by")), w = floats(Json.get(o, "box")); if (c.length == 3) s.colour = c; if (w.length == 4) s.box = w; System.arraycopy(v, 0, s.by, 0, Math.min(v.length, s.by.length));
             for (int k = 0; Json.get(o, "strokes", k) != null; k++) {
                 Spot.Stroke t = new Spot.Stroke(); t.r = num(Json.get(o, "strokes", k, "r"), .05f); t.erase = Boolean.TRUE.equals(Json.get(o, "strokes", k, "erase"));
@@ -112,7 +127,8 @@ public final class Edit {
             e.spots.add(s);
         }
         for (int i = 0; Json.get(m, "repairs", i) != null; i++) { float[] r = floats(Json.get(m, "repairs", i)); if (r.length == 5) e.repairs.add(new Repair(r[0], r[1], r[2], r[3], r[4])); }
-        return e;
+        for (Print.Paper k : Print.Paper.values()) if (k.name().equals(Json.get(m, "print", "paper"))) e.print.paper = k;
+        e.print.dark = Boolean.TRUE.equals(Json.get(m, "print", "dark")); e.print.date = Boolean.TRUE.equals(Json.get(m, "print", "date")); return e;
     }
 
     private static float num(Object o, float other) { return o instanceof Double && !((Double) o).isNaN() ? ((Double) o).floatValue() : other; }

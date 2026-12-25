@@ -52,7 +52,8 @@ sealed interface Stage {
     data class Looking(val by: String) : Stage
     /** A frame is pinned in the scene. */
     data class Guiding(val found: Found, val index: Int) : Stage { val idea get() = found.ideas[index] }
-    data class Taken(val picture: Bitmap, val uri: Uri, val finish: ToFinish) : Stage
+    /** @param film the name of the look that a second copy was saved in, or null */
+    data class Taken(val picture: Bitmap, val uri: Uri, val finish: ToFinish, val film: String? = null) : Stage
 }
 
 /** A photo opened from the gallery or the samples. */
@@ -260,13 +261,18 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
         })
     }
 
-    /** @param more the whole photo with the cut in it, for finishing, or null to finish the saved one */
-    private fun keep(more: () -> ToFinish?, make: () -> Bitmap) {
+    /** @param more the whole photo with the cut in it, for finishing, or null to finish the saved one @param live whether it comes from the camera, which may be set to a look */
+    private fun keep(more: () -> ToFinish?, live: Boolean = true, make: () -> Bitmap) {
         viewModelScope.launch {
             busy = true
             try {
-                val (b, uri) = withContext(Dispatchers.IO) { val b = make(); b to Pictures.save(app, b) }; val f = withContext(Dispatchers.IO) { runCatching(more).getOrNull() } ?: ToFinish(uri)
-                clearFrame(); lastShot = uri; stage = Stage.Taken(withContext(Dispatchers.Default) { Pictures.scaled(b, 1600) }, uri, f)
+                val (b, uri) = withContext(Dispatchers.IO) { val b = make(); b to Pictures.save(app, b) }; val f = withContext(Dispatchers.IO) { runCatching(more).getOrNull() } ?: ToFinish(uri); val small = withContext(Dispatchers.Default) { Pictures.scaled(b, 1600) }
+                // Seen through a look, the photo is saved twice: as it was, and the way it looked.
+                val id = if (live) film else null; val table = if (id == null) null else withContext(Dispatchers.Default) { looks.cube(id) }; val name = id?.let(::filmName)
+                val second = if (table == null || name == null) null else withContext(Dispatchers.IO) { runCatching { Pictures.saveThrough(app, b, table, name) }.onFailure { Log.e(TAG, "look", it) }.getOrNull() }
+                val seen = if (second == null) small else withContext(Dispatchers.Default) { Pictures.through(small, table!!) }
+                if (table != null && second == null) message = "The photo is saved, but there was no room for the copy in $name."
+                clearFrame(); lastShot = second ?: uri; stage = Stage.Taken(seen, second ?: uri, if (table == null) f else ToFinish(f.photo, f.turn, f.shape, own = f.own, look = id), if (second == null) null else name)
             } catch (e: Exception) {
                 Log.e(TAG, "keep", e); message = "The photo wasn't saved: ${e.message ?: "no reason given"}"
             } catch (e: OutOfMemoryError) {
@@ -295,7 +301,7 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
     fun saveCut() {
         val o = opened ?: return; val i = (stage as? Stage.Guiding)?.idea ?: return
         if (busy) return
-        keep({ o.from?.let { u -> ToFinish(u, shape = Shape.of(i.frame.scaled(1.0 / o.picture.width, 1.0 / o.picture.height), 0), own = u.path?.takeIf { u.scheme == "file" }?.let(::File)) } }) {
+        keep({ o.from?.let { u -> ToFinish(u, shape = Shape.of(i.frame.scaled(1.0 / o.picture.width, 1.0 / o.picture.height), 0), own = u.path?.takeIf { u.scheme == "file" }?.let(::File)) } }, live = false) {
             val f = i.frame; val x = f.x0.toInt().coerceIn(0, o.picture.width - 2); val y = f.y0.toInt().coerceIn(0, o.picture.height - 2)
             Bitmap.createBitmap(o.picture, x, y, f.w().toInt().coerceIn(1, o.picture.width - x), f.h().toInt().coerceIn(1, o.picture.height - y))
         }
@@ -314,6 +320,13 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
         if (lines == Guides.Kind.SPIRAL && linesTurn < 3) { linesTurn++; return }
         linesTurn = 0; lines = Guides.Kind.entries[(lines.ordinal + 1) % Guides.Kind.entries.size]; settings.guide = lines
     }
+
+    // ---- the look that the camera is set to ----
+
+    /** Where loaded looks are kept, set by the start screen. */
+    lateinit var looks: EditStore
+    var film by mutableStateOf(settings.film); private set
+    fun useFilm(id: String?) { film = id; settings.film = id; if (id != null && !LiveLook.works) message = "This phone shows the look once the photo is taken." }
 
     // ---- settings ----
 
@@ -356,3 +369,6 @@ enum class Sample(val file: String, val title: String, val credit: String) {
     Meadow("meadow", "Meadow", "View from \u201cSpruit Sunrise\u201d, Poly Haven, CC0"),
     Coffee("coffee", "Coffee", "Rachel Michetti, Pikolo Espresso Bar, CC0"),
 }
+
+/** The name of a look, one of ours or a loaded one. */
+fun filmName(id: String) = com.mdhaarishussain.findyourshot.core.edit.Looks.find(id)?.name ?: id.removePrefix("file:").removeSuffix(".cube")

@@ -182,7 +182,7 @@ class RepairTool(private val m: EditModel, private val hand: Hand, o: Original, 
 
 // ---------------------------------------------------------------- the panels
 
-private val DOES = listOf(Spot.Does.LIGHT to "Light", Spot.Does.WARMTH to "Warmth", Spot.Does.COLOUR to "Colour", Spot.Does.CONTRAST to "Contrast", Spot.Does.HIGHLIGHTS to "Highlights", Spot.Does.SHADOWS to "Shadows", Spot.Does.CLARITY to "Clarity", Spot.Does.TINT to "Green to pink")
+private val DOES = listOf(Spot.Does.LIGHT to "Light", Spot.Does.WARMTH to "Warmth", Spot.Does.COLOUR to "Colour", Spot.Does.CONTRAST to "Contrast", Spot.Does.HIGHLIGHTS to "Highlights", Spot.Does.SHADOWS to "Shadows", Spot.Does.CLARITY to "Clarity", Spot.Does.GLOW to "Glow", Spot.Does.HAZE to "Clear the haze", Spot.Does.TINT to "Green to pink")
 
 private fun name(s: Spot, things: List<Thing>) = when (s.kind) { Spot.Kind.POINT -> "Colour point"; Spot.Kind.ROUND -> "Circle"; Spot.Kind.LINE -> "Straight blend"; Spot.Kind.BRUSH -> "Brush"; else -> s.box?.let { b -> things.firstOrNull { abs(it.box.x0 - b[0]) < 1e-3 && abs(it.box.y0 - b[1]) < 1e-3 } }?.let { called(it) } ?: "Subject" }
 /** Two people get a word for where they stand, so that the names can be told apart. */

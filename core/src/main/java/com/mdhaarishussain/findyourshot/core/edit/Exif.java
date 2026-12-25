@@ -23,6 +23,12 @@ public final class Exif {
     /** Which way up the picture is stored: 1 to 8, 1 when it doesn't say. */
     public static int orientation(byte[] e) { int at = e == null ? -1 : find(e, dir(e, 0), 0x0112); if (at < 0) return 1; int v = two(e, at + 8); return v >= 1 && v <= 8 ? v : 1; }
 
+    /** When the photo was taken, as it is written there (2026:12:25 18:04:09), or null. */
+    public static String date(byte[] e) {
+        int first = dir(e, 0), sub = find(e, first, 0x8769), in = sub < 0 ? -1 : dir(e, four(e, sub + 8)), at = find(e, in, 0x9003); if (at < 0) at = find(e, in, 0x9004); if (at < 0) at = find(e, first, 0x0132); if (at < 0) return null;
+        long v = 6 + (four(e, at + 8) & 0xffffffffL); return v + 19 > e.length ? null : new String(e, (int) v, 19, java.nio.charset.StandardCharsets.US_ASCII);
+    }
+
     /** The same block for a finished copy: upright, with its new size, and without the small preview of the old picture. */
     public static byte[] finished(byte[] old, int w, int h) {
         if (old == null) return null;

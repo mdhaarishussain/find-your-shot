@@ -151,11 +151,32 @@ public class EditTest {
         for (int t = -45; t <= 45; t += 5) for (int v = -100; v <= 100; v += 50) { Shape s = new Shape(); s.tilt = t; s.rise = v; s.swing = -v / 2f; Box b = Warp.fit(s, new Box(0, 0, 1, 1), 4000, 3000); assertTrue(t + " " + v, Warp.fits(s, b, 4000, 3000)); assertTrue(b.w() > .15); }
     }
 
+    // ---- the glow ----
+
+    private static Rgb lamp(int w, int h, int x, int y, int side) { byte[] p = new byte[w * h * 3]; java.util.Arrays.fill(p, (byte) 20); for (int j = y; j < y + side; j++) for (int i = x; i < x + side; i++) for (int k = 0; k < 3; k++) p[(j * w + i) * 3 + k] = (byte) (k == 2 ? 200 : 255); return new Rgb(w, h, p); }
+    private static float[] with(Rgb s, Edit e, int x, int y) { Maps m = new Maps(s); Warp t = new Warp(e.shape, s.w, s.h); Rgb o = Develop.picture(s, new Plan(e, null, m.air, (double) s.w / s.h, Bloom.wanted(e) ? new Bloom(s, new Bloom.Kind(e, t)) : null), m, null); int i = (y * s.w + x) * 3; return new float[] {(o.px[i] & 255) / 255f, (o.px[i + 1] & 255) / 255f, (o.px[i + 2] & 255) / 255f}; }
+
+    @Test public void aLampLightsWhatIsAroundItAndNothingFarAway() {
+        Rgb s = lamp(320, 240, 100, 100, 14); Edit e = new Edit().set(Dial.GLOW, 60); float was = 20 / 255f; float[] near = with(s, e, 122, 107), far = with(s, e, 310, 10), in = with(s, e, 106, 106);
+        assertTrue("" + near[0], near[0] > was + .15); assertEquals(was, far[0], .03); assertTrue(in[0] <= 1 && in[0] > .99); assertTrue("warm, like the lamp", near[0] > near[2] + .02); float more = with(s, e.copy().set(Dial.GLOW_REACH, 80), 170, 107)[0]; assertTrue(more > with(s, e, 170, 107)[0]);
+        assertFalse(Bloom.wanted(new Edit())); byte[] dull = new byte[64 * 48 * 3]; java.util.Arrays.fill(dull, (byte) 110); assertEquals("nothing bright, no glow", 110 / 255f, with(new Rgb(64, 48, dull), e, 30, 20)[0], .006);
+    }
+
+    @Test public void streaksRunTheWayTheyAreTurnedAlsoInATurnedPhoto() {
+        Rgb s = lamp(240, 240, 114, 114, 10); Edit e = new Edit().set(Dial.GLOW, 80).set(Dial.STREAKS, 100); assertTrue(with(s, e, 160, 119)[0] > with(s, e, 119, 160)[0] + .1); e.set(Dial.STREAK_ANGLE, 90); assertTrue(with(s, e, 119, 160)[0] > with(s, e, 160, 119)[0] + .1);
+        e.shape.quarter = 1; assertTrue("upright in the finished photo is sideways in the one that was taken", with(s, e, 160, 119)[0] > with(s, e, 119, 160)[0] + .1); e = new Edit().set(Dial.GLOW, 80).set(Dial.STREAKS, 100).set(Dial.STREAK_ANGLE, 45); assertTrue("45 degrees goes up on the right", with(s, e, 150, 88)[0] > with(s, e, 150, 150)[0] + .1);
+    }
+
+    @Test public void aSpotCanGlowOrFogByItself() {
+        Rgb s = lamp(320, 240, 100, 100, 14); Edit e = new Edit(); Spot k = new Spot(); k.kind = Spot.Kind.ROUND; k.x = .34f; k.y = .45f; k.rx = k.ry = .15f; k.by[Spot.Does.GLOW.ordinal()] = 70; e.spots.add(k); assertTrue(Bloom.wanted(e)); assertTrue(with(s, e, 122, 107)[0] > 20 / 255f + .1); assertEquals(20 / 255f, with(s, e, 250, 107)[0], .01);
+        k.by[Spot.Does.GLOW.ordinal()] = 0; k.by[Spot.Does.HAZE.ordinal()] = -80; assertTrue(with(s, e, 122, 107)[0] > 20 / 255f + .05); assertEquals(20 / 255f, with(s, e, 250, 107)[0], .01);
+    }
+
     // ---- keeping and copying ----
 
     private static Edit busy() {
         Edit e = new Edit().set(Dial.EXPOSURE, 12).set(Dial.GRAIN, 40); e.shape.quarter = 1; e.shape.tilt = -3.5f; e.shape.crop = new Box(.1, .2, .8, .9); e.curves[2] = new Curve(0, .1f, .5f, .6f, 1, .9f); e.bands[4][2] = -30; e.grade[1][0] = 220; e.grade[1][1] = 33; e.gradeBalance = -20; e.look = "latesun"; e.lookStrength = 60;
-        Spot s = new Spot(); s.kind = Spot.Kind.BRUSH; s.by[2] = -44; s.outside = true; Spot.Stroke k = new Spot.Stroke(); k.r = .03f; k.erase = true; Collections.addAll(k.path, .1f, .2f, .3f, .4f); s.strokes.add(k); e.spots.add(s); e.repairs.add(new Repair(.5f, .4f, .01f, .55f, .4f)); return e;
+        Spot s = new Spot(); s.kind = Spot.Kind.BRUSH; s.by[2] = -44; s.outside = true; Spot.Stroke k = new Spot.Stroke(); k.r = .03f; k.erase = true; Collections.addAll(k.path, .1f, .2f, .3f, .4f); s.strokes.add(k); s.made = true; e.spots.add(s); e.repairs.add(new Repair(.5f, .4f, .01f, .55f, .4f)); e.print.paper = Print.Paper.CARD; e.print.date = true; return e;
     }
 
     @Test public void anEditComesBackFromItsText() { Edit e = busy(), b = Edit.read(e.write()); assertEquals(e, b); assertEquals(e.write(), b.write()); assertNotEquals(e, new Edit()); }
@@ -289,6 +310,24 @@ public class EditTest {
         byte[] f = Exif.finished(e, 30, 20); assertEquals(2, f[14]); for (int i = 256; i < 356; i++) assertEquals(0, f[i]);
     }
 
+    @Test public void paperGoesAroundThePhotoAndCoversNoneOfIt() throws IOException {
+        int w = 203, h = 151; byte[] p = new byte[w * h * 4]; java.util.Arrays.fill(p, (byte) 90); assertTrue(new Print().untouched()); assertArrayEquals(new int[4], new Print().margins(w, h));
+        for (Print.Paper k : Print.Paper.values()) for (boolean dark : new boolean[] {false, true}) {
+            Print f = new Print(); f.paper = k; f.dark = dark; int[] m = f.margins(w, h); ByteArrayOutputStream o = new ByteArrayOutputStream();
+            try (JpegWriter j = new JpegWriter(o, w + m[0] + m[2], h + m[1] + m[3], 95, null, 2)) { Print.Sheet s = new Print.Sheet(j, f, w, h, 64); for (int y = 0; y < h; y += 48) { int n = Math.min(48, h - y); s.strip(java.util.Arrays.copyOfRange(p, y * w * 4, (y + n) * w * 4), n); } s.finish(); }
+            BufferedImage b = ImageIO.read(new ByteArrayInputStream(o.toByteArray())); assertEquals(w + m[0] + m[2], b.getWidth()); assertEquals(h + m[1] + m[3], b.getHeight()); for (int[] q : new int[][] {{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}}) assertEquals(90, b.getRGB(m[0] + q[0], m[1] + q[1]) & 255, k == Print.Paper.NONE ? 1 : 24);
+            if (k != Print.Paper.NONE) { assertTrue(m[0] > 0); assertEquals(f.ink() & 255, b.getRGB(1, 1) & 255, 12); assertEquals(f.ink() & 255, b.getRGB(b.getWidth() - 2, b.getHeight() - 2) & 255, 12); }
+        }
+    }
+
+    @Test public void theDateStandsInItsCorner() {
+        Print.Stamp s = new Print.Stamp("2026:12:05 18:04:09", 4000, 3000); assertTrue(s.x > 2000 && s.x + s.w <= 4000 && s.y > 2000 && s.y + s.h <= 3000); int lit = 0; for (int c : s.px) if (c >>> 24 > 200) lit++; assertTrue(lit > s.px.length / 60 && lit < s.px.length / 4);
+        byte[] whole = new byte[400 * 300 * 4], parts = new byte[400 * 300 * 4]; Print.Stamp t = new Print.Stamp("2026:12:05", 400, 300); t.onto(whole, 400, 0, 300); for (int y = 0; y < 300; y += 7) { int n = Math.min(7, 300 - y); byte[] q = new byte[400 * n * 4]; t.onto(q, 400, y, n); System.arraycopy(q, 0, parts, y * 400 * 4, q.length); } assertArrayEquals(whole, parts);
+        new Print.Stamp("2026:11:30", 40, 900).onto(new byte[40 * 900 * 4], 40, 0, 900); assertTrue(Print.dated("2026:12:25 18:00:00")); for (String no : new String[] {null, "", "0000:00:00 00:00:00", "    :  :     :  :  ", "2026:13:01 00:00:00"}) assertFalse(Print.dated(no)); assertNull(Exif.date(null)); assertNull(Exif.date(exif(true)));
+    }
+
+    @Test public void onlyOneColourCanStay() { Edit e = new Edit(); assertEquals(-1, e.only()); e.only(0); assertEquals(0, e.only()); assertTrue(strong(colour(e, .8f, .15f, .15f)) > .1); assertTrue(strong(colour(e, .15f, .3f, .8f)) < .02); e.only(5); assertEquals(5, e.only()); e.only(5); assertTrue(e.plain()); }
+
     @Test public void aFileThatIsCutShortIsRefused() throws IOException { try (JpegWriter j = new JpegWriter(new ByteArrayOutputStream(), 16, 16, 90, null, 1)) { j.strip(new byte[16 * 8 * 4], 8); j.finish(); fail(); } catch (IOException e) { assertTrue(e.getMessage().contains("8 of 16")); } }
 
     // ---- the suggestions ----
@@ -306,11 +345,28 @@ public class EditTest {
         int w = 160, h = 120; byte[] p = new byte[w * h * 3]; for (int i = 0; i < 60; i++) for (int k = 0; k < 3; k++) p[(40 * w + 50 + i % 10 + i / 10 * w) * 3 + k] = (byte) 240; Rgb night = new Rgb(w, h, p); assertTrue(mean(night, Finishes.suggest(night, List.of()).get(0).edit) < .1);
     }
 
+    @Test public void aThingIsLitByItselfAndTheRestStepsBack() {
+        Rgb s = scene(.8, .1); Random r = new Random(3); for (int i = 0; i < s.px.length; i += 3) { int d = (int) (r.nextGaussian() * 14); for (int k = 0; k < 3; k++) s.px[i + k] = (byte) Math.max(0, Math.min(255, (s.px[i + k] & 255) + d)); }
+        Finish f = Finishes.suggest(s, List.of(new Thing("dog", .9, new Box(.35, .4, .65, .9)))).get(1); assertEquals("Light on each part", f.name); assertTrue(f.why, f.why.startsWith("The dog ") && f.why.endsWith(".") && f.why.length() < 105); assertTrue(f.edit.spots.size() >= 2 && f.edit.spots.size() <= 4);
+        for (Spot p : f.edit.spots) { if (p.kind == Spot.Kind.SUBJECT) { assertTrue(p.by[0] > 0); assertEquals(.35f, p.box[0], 1e-6); } if (p.kind == Spot.Kind.LINE) assertTrue(p.by[0] < 0); }
+    }
+
+    @Test public void anIdeaBringsItsSpotsAndTakesThemAwayAgainButNeverYours() {
+        Edit idea = new Edit().set(Dial.CONTRAST, 10).set(Dial.GLOW, 20).set(Dial.GLOW_REACH, 40), other = new Edit().set(Dial.WARMTH, 20), e = new Edit(); Spot a = new Spot(); a.by[0] = 30; idea.spots.add(a); Spot mine = new Spot(); mine.by[0] = -10; e.spots.add(mine);
+        e.takeIdea(idea, 1); assertEquals(2, e.spots.size()); assertEquals(1, e.made().size()); e.takeIdea(idea, .5f); assertEquals(2, e.spots.size()); assertEquals(15, e.spots.get(1).by[0], 0); assertEquals(10, e.get(Dial.GLOW), 0); assertEquals("what a glow is like doesn't fade with it", 40, e.get(Dial.GLOW_REACH), 0); assertEquals(30, idea.spots.get(0).by[0], 0);
+        e.takeIdea(other, 1); assertEquals(List.of(mine), e.spots); for (int i = 0; i < 20; i++) e.spots.add(new Spot()); e.takeIdea(idea, 1); assertEquals(21, e.spots.size());
+    }
+
+    @Test public void aSpotPlacedOnACutPhotoLandsOnTheSameThing() {
+        Shape c = new Shape(); c.quarter = 1; c.flip = true; c.crop = new Box(.2, .1, .8, .7); Warp w = new Warp(c, 400, 300); Spot s = new Spot(); s.kind = Spot.Kind.ROUND; s.x = .3f; s.y = .6f; s.rx = .2f; s.ry = .1f; Spot o = s.onto(w); double[] q = w.source(.3, .6); assertEquals(q[0], o.x, 1e-6); assertEquals(q[1], o.y, 1e-6);
+        double out = Math.max(w.outW(), w.outH()); assertEquals(.2 * out, o.rx * 400, .5); assertEquals(.1 * out, o.ry * 400, .5); assertEquals("lying down became standing up", 90, Math.abs(o.turn), .5); s.kind = Spot.Kind.SUBJECT; s.box = new float[] {.1f, .2f, .5f, .6f}; float[] b = s.onto(w).box; assertTrue(b[2] > b[0] && b[3] > b[1]); assertEquals(.4 * w.outW() * .4 * w.outH(), (b[2] - b[0]) * 400 * (b[3] - b[1]) * 300, 30);
+    }
+
     @Test public void everyPhotoGetsFourDifferentIdeasInPlainWords() {
         List<Rgb> all = new ArrayList<>(); for (double v : new double[] {.4, .8, 1, 1.25}) for (double c : new double[] {0, .1, .3}) all.add(scene(v, c)); byte[] white = new byte[3 * 64 * 48]; java.util.Arrays.fill(white, (byte) 255); all.add(new Rgb(64, 48, white)); all.add(new Rgb(64, 48, new byte[3 * 64 * 48])); all.add(new Rgb(9, 7, new byte[3 * 63]));
         for (Rgb s : all) for (List<Thing> t : List.of(List.<Thing>of(), List.of(new Thing("person", .9, new Box(.3, .3, .6, .95)), new Thing("dog", .8, new Box(.6, .6, .9, .95))))) {
-            List<Finish> l = Finishes.suggest(s, t); assertEquals(4, l.size()); HashSet<String> names = new HashSet<>();
-            for (Finish f : l) { assertTrue(names.add(f.name)); assertTrue(f.why, f.why.length() > 15 && f.why.length() < 105 && f.why.endsWith(".")); assertTrue(f.edit.shape.untouched() && f.edit.spots.isEmpty()); for (Dial d : Dial.values()) { assertEquals(f.edit.get(d), Math.round(f.edit.get(d)), 0); if (d != Dial.SATURATION) assertTrue(d + " " + f.edit.get(d), Math.abs(f.edit.get(d)) <= 80); } }
+            List<Finish> l = Finishes.suggest(s, t); assertTrue(l.size() == 4 || l.size() == 5); HashSet<String> names = new HashSet<>();
+            for (Finish f : l) { assertTrue(names.add(f.name)); assertTrue(f.why, f.why.length() > 15 && f.why.length() < 105 && f.why.endsWith(".")); assertTrue(f.edit.shape.untouched() && (f.edit.spots.isEmpty() || f.name.equals("Light on each part"))); for (Dial d : Dial.values()) { assertEquals(f.edit.get(d), Math.round(f.edit.get(d)), 0); if (d != Dial.SATURATION) assertTrue(d + " " + f.edit.get(d), Math.abs(f.edit.get(d)) <= 80); } }
         }
     }
 

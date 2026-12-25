@@ -176,6 +176,45 @@ def unsaved():
         note(len(saved()) == before + 1, "the first one is saved"); time.sleep(2); note(ready(40) and not has("Open the other photo?", .5), "then the other one opens"); time.sleep(1.5); shot("heic")
         d(description="Save a copy").click(); note(has("Saved as a copy", 60), "a HEIC photo can be saved"); i = newest("heic-finished.jpg"); e = i.getexif(); note(i.size == (720, 960), f"it is upright and full size {i.size}"); note(e.get(0x0132) == "2026:11:02 07:15:00" and e.get_ifd(0x8769).get(0x9003) == "2026:11:02 07:15:00", f"it keeps its date ({e.get(0x0132)})"); tap("Done"); time.sleep(1)
 
+# 5d. glow, light on each part, one colour, paper and date
+def grey(i):
+    """How far a picture is from being grey, 0 for black and white."""
+    from PIL import ImageStat
+    r, g, b = ImageStat.Stat(i.convert("RGB").resize((64, 64))).mean; p = i.convert("RGB").resize((48, 48)); return sum(max(c) - min(c) for c in (p.getpixel((x, y)) for x in range(48) for y in range(48))) / 48 / 48
+def reels():
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", ACT); time.sleep(2)
+    for name in ("cat", "bulbs"):
+        if not hand_over(f"tools/lab/{name}.jpg", "image/jpeg"): continue
+        if has("Open the other photo?", 2): tap("Don't save it")
+        note(ready(40), f"{name}: open with a suggestion"); time.sleep(1); shot(f"{name}-first"); seen = []
+        for k in range(6):
+            t = next((x for x in texts() if x in IDEAS), "?"); seen.append(t)
+            if t == "Light on each part": shot(f"{name}-parts")
+            if len(seen) > 1 and t == seen[0]: break
+            tap("Another idea"); time.sleep(1.2)
+        note(len(set(seen)) >= 4, f"{name}: ideas {seen}")
+    tap("All tools"); time.sleep(.6); note(tool("Glow"), "the glow is there"); time.sleep(.6); shot("glow-start"); look = view(); note(bar("Glow", .55), "it can be turned up"); time.sleep(2); shot("glow-on"); note(view() != look, "and the photo shows it"); look = view(); d.swipe_ext("up", .3); time.sleep(.6); bar("Streaks", .7); time.sleep(2.5); shot("glow-streaks"); note(view() != look, "streaks show too")
+    note(tool("Spots"), "the spots are there"); time.sleep(1.5); shot("spots-of-idea"); tool("Looks"); time.sleep(2); shot("looks-new")
+    if tool("Colour"): tap("One colour"); time.sleep(.6); d.swipe_ext("up", .3); time.sleep(.6); note(tap("Keep only"), "one colour can stay alone"); time.sleep(1.5); shot("one-colour"); tap("Bring the other colours back"); time.sleep(.6)
+    note(tool("Print"), "the paper is there"); tap("Card"); time.sleep(1); note(tap("Date in the corner", 3), "and the date"); time.sleep(1.2); shot("print-card"); tap("Black paper"); time.sleep(1); shot("print-black"); tap("White paper"); time.sleep(.6)
+    before = len(saved()); d(text="Save").click(); note(has("Saved as a copy", 60) and len(saved()) == before + 1, "a copy with glow, streaks, paper and date is saved"); shot("reels-saved"); i = newest("card.jpg").convert("RGB"); c = [i.getpixel(p) for p in ((3, 3), (i.width - 4, 3), (3, i.height - 4), (i.width - 4, i.height - 4))]; note(all(min(x) > 235 for x in c), f"white paper all around, {i.size}"); tap("Done"); time.sleep(1)
+IDEAS = {"Keep it dark", "Let it glow", "Clear the air", "Let in some light", "Truer colours", "More depth", "Calm the bright parts", "Wake the colours", "A light touch", "Light on each part", "Light up the night", "Full colour", "Low sun", "Soft and bright", "Strong shapes", "Cool and quiet", "Black and white", "Light on the cat"}
+
+# 5e. the camera set to a look, and to another brightness
+def film():
+    def middle(): i = d.screenshot(); return i.crop((int(i.width * .2), int(i.height * .15), int(i.width * .8), int(i.height * .5)))
+    note(d(text="Find the shot", enabled=True).exists(timeout=25), "the camera is there"); time.sleep(3); shot("film-none"); was = grey(middle()); d(descriptionStartsWith="Look:").click(); time.sleep(.8); shot("film-choose"); new = int(sh("getprop", "ro.build.version.sdk").strip() or 0) >= 33
+    for _ in range(8):
+        if d(text="Silver").exists(timeout=1): break
+        b = d(text="None").info["bounds"] if d(text="None").exists else None; y = (b["top"] + b["bottom"]) // 2 if b else y0; y0 = y; w = d.info["displayWidth"]; d.swipe(w * .8, y, w * .25, y, .3); time.sleep(.6)
+    d(text="Silver").click(); time.sleep(2.5); shot("film-silver"); now = grey(middle()); note(now < 4 if new else abs(now - was) < 12, f"the camera's picture turns black and white where the phone can show it (colour {was:.0f}, then {now:.0f})")
+    d(description="Brightness").click(); time.sleep(.8); e = d(description="Brightness", className="android.widget.SeekBar"); shot("film-light"); before = len(saved()); d(description="Take the photo").click(); note(has("Saved to your photos", 25), "a photo is taken"); time.sleep(1); shot("film-taken"); note(has("in the look Silver", 3) and len(saved()) == before + 2, "it is saved twice, as it was and in the look")
+    c = grey(newest("film.jpg")); note(c < 6, f"the copy is in the look (colour {c:.0f})"); tap("Finish it"); note(ready(40), "and it can be finished"); time.sleep(1); shot("film-finish"); note(grey(middle()) < 6, "with the look still on"); d.press("back"); time.sleep(.6); tap("Leave without saving", 2); time.sleep(1); tap("Take another", 3); time.sleep(1); d(descriptionStartsWith="Look:").click(); time.sleep(.6)
+    for _ in range(8):
+        if d(text="None").exists(timeout=1): break
+        d.swipe(d.info["displayWidth"] * .25, y0, d.info["displayWidth"] * .8, y0, .3); time.sleep(.5)
+    d(text="None").click(); time.sleep(1.5); shot("film-back")
+
 # 6. a full-size photo
 def big():
     """A photo of 50 million pixels, handed over by another app."""
@@ -192,10 +231,10 @@ def careless():
     d.press("home"); time.sleep(2); sh("am", "start", "-n", ACT); time.sleep(3); note(alive() and has("Find the shot", 5), "comes back after going home"); shot("back-again")
     sh("monkey", "-p", PKG, "--pct-syskeys", "0", "--pct-appswitch", "0", "--throttle", "60", "-s", "7", "1200"); time.sleep(2)
 
-which = sys.argv[1:] or ["photos", "finish", "spots", "unsaved", "camera", "gone", "settings", "careless"]; allowed = False
+which = sys.argv[1:] or ["photos", "finish", "spots", "reels", "unsaved", "camera", "gone", "settings", "careless"]; allowed = False
 for w in which:
     began = time.time()
-    if w not in ("photos", "finish", "spots", "unsaved") and not allowed: sh("pm", "grant", PKG, "android.permission.CAMERA"); allowed = True; restart()
+    if w not in ("photos", "finish", "spots", "reels", "unsaved") and not allowed: sh("pm", "grant", PKG, "android.permission.CAMERA"); allowed = True; restart()
     part(globals()[w]); print(f"     {w} took {time.time() - began:.0f} s", flush=True)
 crash = subprocess.run(["grep", "-c", "FATAL EXCEPTION", f"{OUT}/logcat.txt"], capture_output=True, text=True).stdout.strip(); note(crash == "0", f"no crash in the whole visit ({crash})")
 subprocess.run(["adb", "pull", "/sdcard/Pictures/Find Your Shot", f"{OUT}/photos"], capture_output=True); open(f"{OUT}/memory.txt", "w").write(sh("dumpsys", "meminfo", PKG)); sys.exit(1 if bad else 0)

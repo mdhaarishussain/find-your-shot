@@ -39,7 +39,7 @@ public final class Finishes {
         /** Share of the photo where nothing happens at all, like the paper behind a thing in a studio. */
         float empty;
         /** Brightness of who or what the photo is about, and of the rest. Both 0 when nothing stands out. */
-        float who, rest, whoShare; String name; boolean many;
+        float who, rest, whoShare; String name; boolean many; Box box; double sure;
         private final float[] sorted;
 
         Seen(Rgb s, List<Thing> things) {
@@ -64,7 +64,7 @@ public final class Finishes {
         private void cast() {
             double x = 0, y = 0, k = 0, c = 0; for (int i = 0; i < n; i++) if (strong[i] < .075f && light[i] > .22f && light[i] < .95f) { double v = 1 - strong[i] / .075; x += a[i] * v; y += b[i] * v; c += strong[i] * v; k += v; }
             if (k < 1) return;
-            castA = (float) (x / k); castB = (float) (y / k); double together = Math.hypot(x, y) / Math.max(1e-6, c); castSure = (float) (Math.min(1, k / n / .16) * Math.max(0, Math.min(1, (together - .55) / .3)));
+            castA = (float) (x / k); castB = (float) (y / k); double together = Math.hypot(x, y) / Math.max(1e-6, c); castSure = burnt > .12f ? 0 : (float) (Math.min(1, k / n / .16) * Math.max(0, Math.min(1, (together - .55) / .3)));
         }
 
         /** Haze is where even the darkest corner of everything is pale, more so further away, which is higher up. A sheet of paper is as pale but has no far away. */
@@ -87,7 +87,7 @@ public final class Finishes {
         }
 
         private void subject(List<Thing> things) {
-            double best = 0; for (Thing t : things) { double v = t.sure * Math.sqrt(t.box.w() * t.box.h()) * (ALIVE.contains(t.name) ? 2.2 : .8) * (1 - .6 * Math.hypot(t.box.cx() - .5, t.box.cy() - .5)); if (t.sure > .4 && t.box.w() * t.box.h() > .012 && v > best) { best = v; name = t.name; } }
+            double best = 0; for (Thing t : things) { double v = t.sure * Math.sqrt(t.box.w() * t.box.h()) * (ALIVE.contains(t.name) ? 2.2 : .8) * (1 - .6 * Math.hypot(t.box.cx() - .5, t.box.cy() - .5)); if (t.sure > .4 && t.box.w() * t.box.h() > .012 && v > best) { best = v; name = t.name; box = t.box; sure = t.sure; } }
             if (name == null) return;
             int same = 0; for (Thing t : things) if (t.name.equals(name) && t.sure > .4) same++; many = same > 1; double in = 0, k = 0, out = 0, o = 0;
             for (int i = 0; i < n; i++) {
@@ -112,7 +112,7 @@ public final class Finishes {
     /** @param photo a small copy as it is cut now @param things what the finder saw in it, with places as shares of the photo */
     public static List<Finish> suggest(Rgb photo, List<Thing> things) {
         Rgb s = photo.fit(SIDE); Seen was = new Seen(s, things); String[] says = new String[2]; Edit best = correct(s, was, things, says);
-        List<Finish> l = new ArrayList<>(); l.add(new Finish(says[0], says[1], round(best))); moods(was, best, l); return l;
+        List<Finish> l = new ArrayList<>(); l.add(new Finish(says[0], says[1], round(best))); Finish parts = parts(was, best); if (parts != null) l.add(parts); moods(was, best, l); return l;
     }
 
     private static Edit round(Edit e) { for (int i = 0; i < e.dials.length; i++) e.dials[i] = Math.round(e.dials[i]); return e; }
@@ -188,6 +188,64 @@ public final class Finishes {
     private static void say(String[] o, String name, String why) { o[0] = name; o[1] = why; }
     private static String tone(float a, float b) { double h = (Math.toDegrees(Math.atan2(b, a)) + 360) % 360; return h < 20 || h >= 330 ? "pink" : h < 75 ? "orange" : h < 112 ? "yellow" : h < 185 ? "green" : h < 285 ? "blue" : "purple"; }
 
+    // ---- each part by itself ----
+
+    /** Where the light in the photo comes from: a lamp, the sun, a window, or the bright strip over the horizon. */
+    static final class Source { float x, y, rx, ry; boolean horizon, lamp; }
+
+    static Source source(Seen s) {
+        int w = s.w, h = s.h; float[] soft = Maps.box(s.light, w, h, Math.max(2, Math.round(Math.max(w, h) * .03f))); Source o = new Source();
+        // The horizon first: the row where a bright sky ends and darker land or water begins, from one side to the other.
+        if (s.sky > .55f) {
+            float[] row = new float[h]; for (int y = 0; y < h; y++) { double v = 0; for (int x = 0; x < w; x++) v += soft[y * w + x]; row[y] = (float) (v / w); }
+            int d = Math.max(3, h / 12), at = -1; float most = .13f; for (int y = h / 4; y < h * 7 / 8 && y + d < h; y++) { float v = row[y - d] - row[y + d]; if (v <= most) continue; int all = 0; for (int x = 0; x < w; x++) if (soft[(y - d) * w + x] - soft[(y + d) * w + x] > .05f) all++; if (all > w * .8) { most = v; at = y; } }
+            if (at > 0) {
+                int up = Math.max(0, at - d), best = 0; double v = -1; for (int x = 0; x < w; x++) if (soft[up * w + x] > v) { v = soft[up * w + x]; best = x; }
+                o.horizon = true; o.x = (best + .5f) / w * .6f + .2f; o.y = (up + .5f) / h; o.rx = .52f * w / Math.max(w, h); o.ry = .10f; return o;
+            }
+        }
+        float top = 0; for (float v : soft) top = Math.max(top, v); if (top < .6f || top - s.at(.5) < .24f) return null;
+        double x = 0, y = 0, xx = 0, yy = 0, k = 0; float cut = Math.max(top - .14f, s.at(.5) + .16f); for (int i = 0; i < s.n; i++) if (soft[i] > cut) { double a = i % w + .5, b = i / w + .5; x += a; y += b; xx += a * a; yy += b * b; k++; }
+        if (k < 4 || k / s.n > .2) return null;
+        x /= k; y /= k; double sx = Math.sqrt(Math.max(0, xx / k - x * x)), sy = Math.sqrt(Math.max(0, yy / k - y * y)), side = Math.max(w, h); if (Math.max(sx, sy) > side * .19) return null;               // light from everywhere has no place of its own
+        o.x = (float) (x / w); o.y = (float) (y / h); o.rx = (float) Math.min(.4, .10 + 2.6 * sx / side); o.ry = (float) Math.min(.4, .10 + 2.6 * sy / side); o.lamp = top > .78f && k / s.n < .08 && s.at(.5) < .42f && top - s.at(.5) > .42f; return o;
+    }
+
+    /** Lights the photo the way a stage is lit: who it is about gets lighter, what is around it steps back, and the light in it glows. Null when there is nothing to light by itself. */
+    private static Finish parts(Seen s, Edit best) {
+        if (s.empty > .8f || s.bright > .45f || s.mean > .66f && s.colour < .03f) return null;           // a sheet of paper has no stage
+        Source q = source(s); boolean who = s.box != null && s.whoShare > .012f && s.whoShare < .6f, night = s.night(), grey = s.colour < .012f; if (q != null && who && !q.horizon) { double u = (q.x - s.box.cx()) / s.box.w() * 2, v = (q.y - s.box.cy()) / s.box.h() * 2; if (u * u + v * v < 1) q = null; }          // a white shirt is no lamp
+        if (!who && q == null) return null;
+        Edit e = best.copy(); float up = 0, low = 0, paper = 0, blue = 0; int rows = Math.max(1, s.h / 4); for (int i = 0; i < rows * s.w; i++) { up += s.light[i]; low += s.light[s.n - 1 - i]; if (s.light[i] > .93f) paper++; if (s.hue[i] > 205 && s.hue[i] < 285 && s.strong[i] > .035f) blue++; } double want = 0; up /= rows * s.w; low /= rows * s.w; paper /= rows * s.w; blue /= rows * s.w; List<String> darker = new ArrayList<>();
+        if (who) {
+            Spot a = new Spot(); a.kind = Spot.Kind.SUBJECT; a.soft = .5f; a.box = new float[] {(float) s.box.x0, (float) s.box.y0, (float) s.box.x1, (float) s.box.y1}; a.x = (float) s.box.cx(); a.y = (float) s.box.cy(); boolean face = s.people();
+            want = clamp(stops(Math.max(.1, s.who), Math.max(.46, s.rest * 1.2)) * .5, night ? .15 : .22, .8) * clamp((.74 - s.who) / .22, .1, 1);
+            by(a, Spot.Does.LIGHT, want * 50, Spot.Does.CONTRAST, face ? 4 : 8, Spot.Does.CLARITY, face ? 0 : 9, Spot.Does.COLOUR, face ? 2 : 6, Spot.Does.WARMTH, grey ? 0 : 4); e.spots.add(a);
+        }
+        if (low > .16f) {
+            Spot a = new Spot(); a.kind = Spot.Kind.LINE; a.x = a.x2 = .5f; a.y = 1; a.y2 = q != null && q.horizon ? Math.max(.55f, q.y + .04f) : .56f;
+            by(a, Spot.Does.LIGHT, -clamp(9 + (low - .16) * 48, 9, 26) * (who && s.box.y1 > .93 ? .65 : 1), Spot.Does.COLOUR, -8); e.spots.add(a); darker.add("foreground");
+        }
+        if (up > .3f && paper < .1f && !night && (q == null || q.horizon || q.y > .3) && (up < .62f || blue > .3f || s.glow > 0 || s.cloud > .014f)) {
+            Spot a = new Spot(); a.kind = Spot.Kind.LINE; a.x = a.x2 = .5f; a.y = 0; a.y2 = q != null ? (float) clamp(q.y - (q.horizon ? .02 : .1), .25, .5) : .45f;
+            by(a, Spot.Does.LIGHT, -clamp(7 + (up - .3) * 34, 7, 20), Spot.Does.HIGHLIGHTS, -12, Spot.Does.COLOUR, 8); e.spots.add(a); darker.add(s.sky > .5f && s.blue > .06f ? "sky" : "top");
+        }
+        if (q != null) {
+            Spot a = new Spot(); a.kind = Spot.Kind.ROUND; a.x = q.x; a.y = q.y; a.rx = q.rx; a.ry = q.ry; a.soft = 1; boolean sun = s.glow > 0 && !grey;
+            by(a, Spot.Does.LIGHT, q.horizon ? sun ? 14 : 8 : 5, Spot.Does.WARMTH, grey ? 0 : q.horizon && !sun ? 2 : 12, Spot.Does.COLOUR, sun || q.lamp ? 8 : 3, Spot.Does.GLOW, q.lamp ? 12 : 0); e.spots.add(a);
+            if (!grey && q.lamp) e.set(Dial.GLOW_WARMTH, 30);
+        }
+        if (e.spots.size() < 2) return null;
+        plus(e, Dial.TEXTURE, 6, Dial.CONTRAST, 4, Dial.VIGNETTE, -12, Dial.GLOW, q != null && q.lamp ? 5 : 0); if (!grey) grade(e, 235, 6, 0, 0, 0, 0, 78, 5, 0);
+        String glows = q == null ? "" : q.horizon && (s.blue > .06f || s.glow > 0) ? "the horizon lights up" : q.lamp ? "the light glows" : "the brightest part stands out", why = who ? "The " + (s.sure > (s.alive() ? .6 : .8) ? s.many && s.people() ? "person" : s.name.replace('_', ' ') : "main thing") + (want < .1 ? " stands out more" : " gets lighter") + (darker.isEmpty() ? "" : want < .1 ? " because the rest gets darker" : " and the rest darker") + (q == null ? "." : ", and " + glows + ".")
+            : "The " + String.join(" and the ", darker) + (darker.size() > 1 ? " get" : " gets") + " darker, and " + glows + ".";
+        return new Finish("Light on each part", why, round(e));
+    }
+
+    private static void by(Spot s, Object... kv) { for (int i = 0; i < kv.length; i += 2) s.by[((Spot.Does) kv[i]).ordinal()] = Math.round(((Number) kv[i + 1]).doubleValue()); }
+
+    // ---- moods ----
+
     private interface Mood { void on(Edit e); }
     private static void plus(Edit e, Object... kv) { for (int i = 0; i < kv.length; i += 2) { Dial d = (Dial) kv[i]; e.set(d, e.get(d) + ((Number) kv[i + 1]).doubleValue()); } }
     private static void grade(Edit e, float... v) { for (int i = 0; i < 9; i++) e.grade[i / 3][i % 3] = v[i]; }
@@ -209,6 +267,8 @@ public final class Finishes {
             (Mood) e -> { plus(e, Dial.WARMTH, -9, Dial.SATURATION, -10, Dial.CONTRAST, -3, Dial.BLACKS, 5); grade(e, 250, 14, 0, 240, 4, 0, 70, 6, 0); }});
         all.add(new Object[] {.12 + (s.spread > .23 ? .2 : 0) + (s.people() ? .15 : 0) + (s.colour < .045 ? .3 : 0) + (night ? .15 : 0) - (glow ? .4 : 0) - (food ? .5 : 0) - (s.colour > .08 ? .3 : 0) - (s.colour < .008 ? 1 : 0), "Black and white", s.people() ? "Without colour, the eye goes to the face." : "The light and the shapes are strong enough without colour.",
             (Mood) e -> { e.set(Dial.VIBRANCE, 0); plus(e, Dial.SATURATION, -100, Dial.CONTRAST, 16, Dial.WHITES, 6, Dial.CLARITY, 6); band(e, 5, 0, 0, -30); band(e, 4, 0, 0, -14); band(e, 1, 0, 0, 14); band(e, 0, 0, 0, 6); }});
+        if (night && s.at(.97) < .72f) { double room = clamp(stops(s.at(.97), .8), .3, 1.6) * (s.people() ? .7 : .85), strong = s.people() ? .3 : 1; Source q = source(s); all.add(new Object[] {1.2, "Light up the night", "The lights and their colours come up, and the dark stays black.",
+            (Mood) e -> { plus(e, Dial.EXPOSURE, room / 2.5 * 100 - e.get(Dial.EXPOSURE), Dial.HIGHLIGHTS, -12, Dial.SHADOWS, 10, Dial.CONTRAST, 10, Dial.BLACKS, -12 - e.get(Dial.BLACKS), Dial.VIBRANCE, 12 * strong, Dial.NOISE, 14, Dial.COLOUR_NOISE, 20, Dial.GLOW, q != null && q.lamp ? 6 : 0); if (s.colour > .012f) e.set(Dial.GLOW_WARMTH, 20); }}); }
         all.sort((x, y) -> Double.compare((Double) y[0], (Double) x[0]));
         for (int i = 0; i < 3; i++) { Edit e = best.copy(); ((Mood) all.get(i)[3]).on(e); l.add(new Finish((String) all.get(i)[1], (String) all.get(i)[2], round(e))); }
     }
