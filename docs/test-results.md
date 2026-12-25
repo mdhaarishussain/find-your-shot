@@ -61,6 +61,17 @@ The moods behind **Another idea** are a matter of taste, and the judges kept the
 the untouched photo (41 to 33). They liked lower sun and softer light most, and black and white
 least. After that the moods were made a little milder, which was not tested again.
 
+Two ideas were added later and tested the same way, with one AI judge and only on photos where the
+app offers them.
+
+| Idea | Kept the idea | Kept the untouched photo |
+| --- | --- | --- |
+| Light on each part, 44 photos nobody had judged before | 29 | 15 |
+| Light up the night, 30 dark photos | 28 | 2 |
+
+The first version of both lost, because it put a glow where no lamp was. Some of the dark photos were
+used while the night idea was being set, so its number is kinder than it should be.
+
 ## Does it find outlines?
 
 On 111 photos with outlines drawn by people, the app's outline of the main person or thing covered

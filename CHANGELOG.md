@@ -12,6 +12,12 @@ What changed in each version. The format is based on [Keep a Changelog](https://
   and upright walls, clarity, haze, sharpening, noise, corners and grain.
 - **One part by itself**: a person or thing the app found, a colour point, a circle, a straight blend
   or a brush. Small repairs cover a speck with picture from close by.
+- **Light on each part**, an idea that lights the subject and lets the foreground and the sky step
+  back, and **Light up the night** for dark evening photos.
+- **Glow** around lamps, the sun and shining edges, with streaks. **One colour alone** turns the rest
+  black and white.
+- **A border and the date** of a film camera on the saved copy.
+- **A look in the camera**, seen while you aim on Android 13 and newer, and a brightness slider.
 - Your photo is never changed. A copy is saved at full size, and a finish can be opened again later.
 - **Lines to help** in the camera and the crop: thirds, golden ratio, golden spiral, diagonals and
   middle.

@@ -22,8 +22,12 @@ It corrects only what is off, looks at its own result and corrects again, up to 
 never makes more of the photo plain white or plain black than a trace. The name and the sentence on
 the screen come from the largest correction.
 
-**Another idea** changes the mood instead: lower sun, softer light, fuller colours, a darker sky,
-cooler shadows, or black and white. Only moods that suit the scene are offered. There is no model
+**Another idea** lights each part by itself, where the photo has a clear subject, a lamp or a
+horizon: the subject gets lighter, the foreground and the sky step back, and the lamp or the horizon
+keeps the light. The parts it made lie under **Spots**, where each can be changed or taken away.
+
+After that it changes the mood: lower sun, softer light, fuller colours, a darker sky, cooler
+shadows, or black and white. A dark night gets lit up. Only moods that suit the scene are offered. There is no model
 in this and nothing was learned from other people's photos. It is a set of rules, and they are all
 in `core/.../edit/Finishes.java`.
 
@@ -33,11 +37,17 @@ in `core/.../edit/Finishes.java`.
 | --- | --- |
 | Crop | Cut, turn, mirror, straighten, make walls upright, or let the finder choose the cut. Lines to help: thirds, golden ratio, golden spiral, diagonals, middle |
 | Light | Exposure, contrast, highlights, shadows, whites, blacks, and a curve for all light or for red, green and blue |
-| Colour | Warmth, green to pink, quiet colours, all colours, eight single colours, and colour wheels for the dark, middle and light parts |
-| Looks | Twelve looks made for this app, and any `.cube` file you have |
+| Colour | Warmth, green to pink, quiet colours, all colours, eight single colours or one colour alone, and colour wheels for the dark, middle and light parts |
+| Looks | Seventeen looks made for this app, and any `.cube` file you have |
+| Glow | Soft light around lamps, the sun and shining edges: how strong, how warm, how far, and which lights. Streaks at any angle |
 | Spots | One part by itself: a person or thing the app found, a colour point, a circle, a straight blend or a brush |
 | Repair | Covers a small blemish with picture from close by. Nothing is made up |
 | Detail | Clarity, texture, haze, sharpening, noise, corners and film grain |
+| Print | A thin, wide or card border in white or black, and the day the photo was taken in the corner |
+
+The looks are in the camera too. On Android 13 and newer the camera shows the look while you aim. On
+older phones it shows once the photo is taken. Either way the photo is saved twice, as it was and in
+the look.
 
 A double tap on a slider puts it back. Resting a finger on the photo shows it as it was.
 
@@ -49,6 +59,9 @@ A double tap on a slider puts it back. Resting a finger on the photo shows it as
 - Brighter shadows and calmer highlights look at the surroundings of each pixel, found with a
   [guided filter](https://kaiminghe.github.io/eccv10/), so that edges get no glowing rims. Haze is
   estimated with the [dark channel](https://kaiminghe.github.io/publications/pami10dehaze.pdf).
+- Glow is worked out in real light, before anything is made darker or brighter for the screen. Only
+  light well above its surroundings spills, so a white sky doesn't turn into fog. The soft picture
+  is made once on the processor (`Bloom.java`) and laid over the photo by the graphics chip.
 - A person or thing is cut out without another model: the colours inside and around its box are
   learned as small groups, and the outline settles along the edges of the photo.
 - The screen and the saved copy are drawn by the same four small programs in

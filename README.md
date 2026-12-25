@@ -154,11 +154,13 @@ photo to see it as it was, and keep the one you like.
 | <img src="docs/assets/readme/tools/finish.svg" width="32" alt=""> | **Finish** | The app's own ideas, with one slider for how much |
 | <img src="docs/assets/readme/tools/crop.svg" width="32" alt=""> | **Crop** | Cut, turn, mirror, straighten and make walls upright, or let the finder choose the cut |
 | <img src="docs/assets/readme/tools/light.svg" width="32" alt=""> | **Light** | Exposure, contrast, highlights, shadows, whites and blacks, and a curve for all light or for red, green and blue |
-| <img src="docs/assets/readme/tools/colour.svg" width="32" alt=""> | **Colour** | Warmth, tint and strength, eight single colours, and colour wheels for the dark, middle and light parts |
-| <img src="docs/assets/readme/tools/look.svg" width="32" alt=""> | **Looks** | Twelve looks made for this app, and any `.cube` file you have |
+| <img src="docs/assets/readme/tools/colour.svg" width="32" alt=""> | **Colour** | Warmth, tint and strength, eight single colours or one colour alone, and colour wheels for the dark, middle and light parts |
+| <img src="docs/assets/readme/tools/look.svg" width="32" alt=""> | **Looks** | Seventeen looks made for this app, and any `.cube` file you have |
+| <img src="docs/assets/readme/tools/glow.svg" width="32" alt=""> | **Glow** | Soft light around lamps, the sun and shining edges, with streaks if you like |
 | <img src="docs/assets/readme/tools/spot.svg" width="32" alt=""> | **Spots** | One part by itself: a person or thing it found, one colour, a circle, a straight blend or a brush |
 | <img src="docs/assets/readme/tools/repair.svg" width="32" alt=""> | **Repair** | Covers a speck or a bit of litter with picture from close by. Nothing is made up |
 | <img src="docs/assets/readme/tools/detail.svg" width="32" alt=""> | **Detail** | Clarity, texture, haze, sharpening, noise, corners and film grain |
+| <img src="docs/assets/readme/tools/print.svg" width="32" alt=""> | **Print** | A paper border and the orange date of a film camera |
 
 A copy is saved at full size, up to 50 million pixels in our tests. [How it edits](docs/how-it-edits.md)
 explains the colour work.
@@ -289,9 +291,10 @@ tier, Google may use it to improve its products. See [Privacy](docs/privacy.md).
 | **The words** | One short direction at a time, then a buzz when the frame fits |
 | **Other ideas** | Offers further frames that are clearly different from the first |
 | **Honest answers** | Says so when nothing in the scene stands out, and still shows its best try |
+| **A look in the camera** | Choose a look and a brightness before the shot. The photo is saved as it was and in the look |
 | **The saved photo** | Goes into your gallery, in the folder Find Your Shot. The whole picture too, if you ask for it |
 | **The finish** | Suggests light and colour that suit the photo, says why, and works without internet |
-| **The tools** | Light, curves, colour, looks, crop, one part by itself, small repairs and detail |
+| **The tools** | Light, curves, colour, looks, glow, crop, one part by itself, small repairs, detail, and a border with the date |
 | **The lines** | Thirds, golden ratio, golden spiral, diagonals and middle, in the camera and in the crop |
 | **Other apps** | Takes a photo that another app shares or sends for editing |
 

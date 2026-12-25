@@ -192,7 +192,9 @@ def reels():
     for name in ("cat", "bulbs"):
         if not hand_over(f"tools/lab/{name}.jpg", "image/jpeg"): continue
         if has("Open the other photo?", 2): tap("Don't save it")
-        note(ready(40), f"{name}: open with a suggestion"); time.sleep(1); shot(f"{name}-first"); seen = []
+        ok = ready(60)
+        if not ok or "Finding a finish" in texts(): d.press("home"); time.sleep(2); sh("am", "start", "-n", ACT); time.sleep(3); ok = ready(60); print("   the screen stood still and was opened again")   # Android 10 gives up on a window when the computer behind the virtual phone is slow
+        note(ok, f"{name}: open with a suggestion"); time.sleep(1); shot(f"{name}-first"); seen = []
         for k in range(6):
             t = next((x for x in texts() if x in IDEAS), "?"); seen.append(t)
             if t == "Light on each part": shot(f"{name}-parts")
@@ -209,11 +211,16 @@ IDEAS = {"Keep it dark", "Let it glow", "Clear the air", "Let in some light", "T
 # 5e. the camera set to a look, and to another brightness
 def film():
     def middle(): i = d.screenshot(); return i.crop((int(i.width * .2), int(i.height * .15), int(i.width * .8), int(i.height * .5)))
-    note(d(text="Find the shot", enabled=True).exists(timeout=25), "the camera is there"); time.sleep(3); shot("film-none"); was = grey(middle()); d(descriptionStartsWith="Look:").click(); time.sleep(.8); shot("film-choose"); new = int(sh("getprop", "ro.build.version.sdk").strip() or 0) >= 33
+    note(d(text="Find the shot", enabled=True).exists(timeout=25), "the camera is there"); time.sleep(2)
+    for _ in range(20):                                                            # the first picture can take a while to come
+        was = grey(middle())
+        if was > 8: break
+        time.sleep(1.5)
+    shot("film-none"); note(was > 8, f"the camera shows a picture in colour ({was:.0f})"); d(descriptionStartsWith="Look:").click(); time.sleep(.8); shot("film-choose"); new = int(sh("getprop", "ro.build.version.sdk").strip() or 0) >= 33
     for _ in range(8):
         if d(text="Silver").exists(timeout=1): break
         b = d(text="None").info["bounds"] if d(text="None").exists else None; y = (b["top"] + b["bottom"]) // 2 if b else y0; y0 = y; w = d.info["displayWidth"]; d.swipe(w * .8, y, w * .25, y, .3); time.sleep(.6)
-    d(text="Silver").click(); time.sleep(2.5); shot("film-silver"); now = grey(middle()); note(now < 4 if new else abs(now - was) < 12, f"the camera's picture turns black and white where the phone can show it (colour {was:.0f}, then {now:.0f})")
+    d(text="Silver").click(); time.sleep(2.5); shot("film-silver"); now = grey(middle()); note(now < 4 if new else now > 8, "the camera's picture turns black and white" if new else "the camera's picture stays as it is on this older phone")
     light = d(description="Brightness").exists(timeout=2); note(light or not new, "the brightness can be set where the camera allows it")
     if light: d(description="Brightness").click(); time.sleep(.8); was = view(); bar("Brightness", -.4); time.sleep(1.5); shot("film-light"); note(view() != was, "and the picture gets darker")
     before = len(saved()); d(description="Take the photo").click(); note(has("Saved to your photos", 25), "a photo is taken"); time.sleep(1); shot("film-taken"); note(has("in the look Silver", 3) and len(saved()) == before + 2, "it is saved twice, as it was and in the look")

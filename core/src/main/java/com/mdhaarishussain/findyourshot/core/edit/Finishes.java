@@ -205,10 +205,10 @@ public final class Finishes {
             }
         }
         float top = 0; for (float v : soft) top = Math.max(top, v); if (top < .6f || top - s.at(.5) < .24f) return null;
-        double x = 0, y = 0, xx = 0, yy = 0, k = 0; float cut = Math.max(top - .14f, s.at(.5) + .16f); for (int i = 0; i < s.n; i++) if (soft[i] > cut) { double a = i % w + .5, b = i / w + .5; x += a; y += b; xx += a * a; yy += b * b; k++; }
+        double x = 0, y = 0, xx = 0, yy = 0, k = 0, hot = 0; float cut = Math.max(top - .14f, s.at(.5) + .16f); for (int i = 0; i < s.n; i++) if (soft[i] > cut) { double a = i % w + .5, b = i / w + .5; x += a; y += b; xx += a * a; yy += b * b; k++; if (s.light[i] > .93f) hot++; }
         if (k < 4 || k / s.n > .2) return null;
         x /= k; y /= k; double sx = Math.sqrt(Math.max(0, xx / k - x * x)), sy = Math.sqrt(Math.max(0, yy / k - y * y)), side = Math.max(w, h); if (Math.max(sx, sy) > side * .19) return null;               // light from everywhere has no place of its own
-        o.x = (float) (x / w); o.y = (float) (y / h); o.rx = (float) Math.min(.4, .10 + 2.6 * sx / side); o.ry = (float) Math.min(.4, .10 + 2.6 * sy / side); o.lamp = top > .78f && k / s.n < .08 && s.at(.5) < .42f && top - s.at(.5) > .42f; return o;
+        o.x = (float) (x / w); o.y = (float) (y / h); o.rx = (float) Math.min(.4, .10 + 2.6 * sx / side); o.ry = (float) Math.min(.4, .10 + 2.6 * sy / side); o.lamp = top > .78f && hot > k * .3 && k / s.n < .08 && s.at(.5) < .42f && top - s.at(.5) > .42f; return o.lamp ? o : null;                                // a white wall or a pale shirt is only bright, and lights nothing
     }
 
     /** Whether it is sky down to that row: nothing dark starts before it in most columns, and it looks like a sky and not like a wall. */
@@ -221,31 +221,32 @@ public final class Finishes {
 
     /** Lights the photo the way a stage is lit: who it is about gets lighter, what is around it steps back, and the light in it glows. Null when there is nothing to light by itself. */
     private static Finish parts(Seen s, Edit best) {
-        if (s.empty > .8f || s.bright > .45f || s.mean > .66f && s.colour < .03f) return null;           // a sheet of paper has no stage
+        if (s.empty > .8f || s.bright > .45f || s.mean > .66f && s.colour < .03f || s.colour < .012f && s.bright > .2f) return null;           // a sheet of paper has no stage
         Source q = source(s); boolean who = s.box != null && s.whoShare > .012f && s.whoShare < .6f, night = s.night(), grey = s.colour < .012f; if (q != null && who && !q.horizon) { double u = (q.x - s.box.cx()) / s.box.w() * 2, v = (q.y - s.box.cy()) / s.box.h() * 2; if (u * u + v * v < 1) q = null; }          // a white shirt is no lamp
         if (!who && q == null) return null;
         Edit e = best.copy(); float up = 0, low = 0, paper = 0, blue = 0; int rows = Math.max(1, s.h / 4); for (int i = 0; i < rows * s.w; i++) { up += s.light[i]; low += s.light[s.n - 1 - i]; if (s.light[i] > .93f) paper++; if (s.hue[i] > 205 && s.hue[i] < 285 && s.strong[i] > .035f) blue++; } double want = 0; up /= rows * s.w; low /= rows * s.w; paper /= rows * s.w; blue /= rows * s.w; List<String> darker = new ArrayList<>();
         if (who) {
             Spot a = new Spot(); a.kind = Spot.Kind.SUBJECT; a.soft = .5f; a.box = new float[] {(float) s.box.x0, (float) s.box.y0, (float) s.box.x1, (float) s.box.y1}; a.x = (float) s.box.cx(); a.y = (float) s.box.cy(); boolean face = s.people();
             want = clamp(stops(Math.max(.1, s.who), Math.max(.46, s.rest * 1.2)) * .5, night ? .15 : .22, .8) * clamp((.74 - s.who) / .22, .1, 1);
-            by(a, Spot.Does.LIGHT, want * 50, Spot.Does.CONTRAST, face ? 4 : 8, Spot.Does.CLARITY, face ? 0 : 9, Spot.Does.COLOUR, face ? 2 : 6, Spot.Does.WARMTH, grey ? 0 : 4); e.spots.add(a);
+            by(a, Spot.Does.LIGHT, want * 50, Spot.Does.CONTRAST, face ? 2 : 6, Spot.Does.CLARITY, face ? 0 : 8, Spot.Does.COLOUR, face ? 0 : 4, Spot.Does.WARMTH, grey || face ? 0 : 3); e.spots.add(a);
         }
         if (low > .16f) {
             Spot a = new Spot(); a.kind = Spot.Kind.LINE; a.x = a.x2 = .5f; a.y = 1; a.y2 = q != null && q.horizon ? Math.max(.55f, q.y + .04f) : .56f;
-            by(a, Spot.Does.LIGHT, -clamp(9 + (low - .16) * 48, 9, 26) * (who && s.box.y1 > .93 ? .65 : 1), Spot.Does.COLOUR, -8); e.spots.add(a); darker.add("foreground");
+            by(a, Spot.Does.LIGHT, -clamp(7 + (low - .16) * 40, 7, 20) * (who && s.box.y1 > .93 ? .65 : 1), Spot.Does.COLOUR, -4); e.spots.add(a); darker.add("foreground");
         }
-        if (up > .3f && paper < .1f && !night && (q == null || q.horizon || q.y > .3) && (up < .62f || blue > .3f || s.glow > 0 || s.cloud > .014f)) {
+        if (up > .3f && paper < .1f && !night && (q == null || q.horizon || q.y > .3) && (up < .5f || blue > .3f || s.glow > 0 || s.cloud > .014f)) {
             Spot a = new Spot(); a.kind = Spot.Kind.LINE; a.x = a.x2 = .5f; a.y = 0; a.y2 = q != null ? (float) clamp(q.y - (q.horizon ? .02 : .1), .25, .5) : .45f;
-            by(a, Spot.Does.LIGHT, -clamp(7 + (up - .3) * 34, 7, 20), Spot.Does.HIGHLIGHTS, -12, Spot.Does.COLOUR, 8); e.spots.add(a); darker.add(s.sky > .5f && s.blue > .06f ? "sky" : "top");
+            by(a, Spot.Does.LIGHT, -clamp(4 + (up - .3) * 26, 4, 13), Spot.Does.HIGHLIGHTS, -8, Spot.Does.COLOUR, 5); e.spots.add(a); darker.add(s.sky > .5f && s.blue > .06f ? "sky" : "top");
         }
         if (q != null) {
             Spot a = new Spot(); a.kind = Spot.Kind.ROUND; a.x = q.x; a.y = q.y; a.rx = q.rx; a.ry = q.ry; a.soft = 1; boolean sun = s.glow > 0 && !grey;
-            by(a, Spot.Does.LIGHT, q.horizon ? sun ? 14 : 8 : 5, Spot.Does.WARMTH, grey ? 0 : q.horizon && !sun ? 2 : 12, Spot.Does.COLOUR, sun || q.lamp ? 8 : 3, Spot.Does.GLOW, q.lamp ? 12 : 0); e.spots.add(a);
-            if (!grey && q.lamp) e.set(Dial.GLOW_WARMTH, 30);
+            by(a, Spot.Does.LIGHT, q.horizon ? sun ? 14 : 8 : 4, Spot.Does.WARMTH, grey ? 0 : q.lamp ? 5 : sun ? 12 : 2, Spot.Does.COLOUR, sun ? 8 : q.lamp ? 4 : 3, Spot.Does.GLOW, q.lamp ? 9 : 0); e.spots.add(a);
+            if (!grey && q.lamp) e.set(Dial.GLOW_WARMTH, 15);
         }
         if (e.spots.size() < 2) return null;
-        plus(e, Dial.TEXTURE, 6, Dial.CONTRAST, 4, Dial.VIGNETTE, -12, Dial.GLOW, q != null && q.lamp ? 5 : 0); if (!grey) grade(e, 235, 6, 0, 0, 0, 0, 78, 5, 0);
-        String glows = q == null ? "" : q.horizon && (s.blue > .06f || s.glow > 0) ? "the horizon lights up" : q.lamp ? "the light glows" : "the brightest part stands out", why = who ? "The " + (s.sure > (s.alive() ? .6 : .8) ? s.many && s.people() ? "person" : s.name.replace('_', ' ') : "main thing") + (want < .1 ? " stands out more" : " gets lighter") + (darker.isEmpty() ? "" : want < .1 ? " because the rest gets darker" : " and the rest darker") + (q == null ? "." : ", and " + glows + ".")
+        if (e.get(Dial.VIBRANCE) > 0) e.set(Dial.VIBRANCE, e.get(Dial.VIBRANCE) * .6f);                    // more light on a part makes its colours stronger already
+        plus(e, Dial.TEXTURE, 5, Dial.CONTRAST, 2, Dial.VIGNETTE, -7, Dial.GLOW, q != null && q.lamp ? 5 : 0); if (!grey && !s.people()) grade(e, 235, 4, 0, 0, 0, 0, 78, 3, 0);
+        String glows = q == null ? "" : q.horizon && (s.blue > .06f || s.glow > 0) ? "the horizon lights up" : q.lamp ? "the brightest part glows a little" : "the brightest part stands out", why = who ? "The " + (s.sure > (s.alive() ? .6 : .8) ? s.many && s.people() ? "person" : s.name.replace('_', ' ') : "main thing") + (want < .1 ? " stands out more" : " gets lighter") + (darker.isEmpty() ? "" : want < .1 ? " because the rest gets darker" : " and the rest darker") + (q == null ? "." : ", and " + glows + ".")
             : "The " + String.join(" and the ", darker) + (darker.size() > 1 ? " get" : " gets") + " darker, and " + glows + ".";
         return new Finish("Light on each part", why, round(e));
     }
