@@ -163,8 +163,9 @@ def unsaved():
     for r in ("Turn", "Mirror", "Turn"): d(text=r).click(); time.sleep(.5)
     note(alive() and d(text="Mirror").exists(timeout=2), "every shape, turning and mirroring work one after the other"); shot("unsaved-crop"); before = len(saved())
     d.press("home"); time.sleep(2.5); sh("am", "kill", PKG); time.sleep(1.5); gone = not alive(); sh("am", "start", "-W", "-n", ACT); ok = d(text="Save").exists(timeout=30); note(gone and ok, f"stopped by the phone in the background, the finish is there again (stopped: {gone})"); time.sleep(2); shot("unsaved-back"); tap("Finish"); note(has("Your own finish", 3), "with the changes that were made"); shot("unsaved-own")
+    d.press("home"); time.sleep(2.5); sh("am", "kill", PKG); time.sleep(1.5)
     if hand_over("tools/lab/turned.heic", "image/heic"):
-        note(has("Open the other photo?", 10), "a photo from another app doesn't push an unsaved one away"); shot("unsaved-asks"); tap("Save it first"); time.sleep(1); end = time.time() + 60
+        note(has("Open the other photo?", 30), "stopped once more, a photo from another app doesn't push the unsaved one away"); shot("unsaved-asks"); tap("Save it first"); time.sleep(1); end = time.time() + 60
         while time.time() < end and len(saved()) == before: time.sleep(.5)
         note(len(saved()) == before + 1, "the first one is saved"); time.sleep(2); note(ready(40) and not has("Open the other photo?", .5), "then the other one opens"); time.sleep(1.5); shot("heic")
         d(description="Save a copy").click(); note(has("Saved as a copy", 60), "a HEIC photo can be saved"); new = sorted(l.split(" Shot ")[-1] for l in saved())[-1]; subprocess.run(["adb", "pull", "/sdcard/Pictures/Find Your Shot/Shot " + new, f"{OUT}/heic-finished.jpg"], capture_output=True)

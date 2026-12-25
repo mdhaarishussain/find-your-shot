@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
     /** A photo that came from another app, by way of its share or edit button. */
     private val shared = mutableStateOf<Uri?>(null)
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); photoIn(intent)?.let { shared.value = it } }
-    private fun photoIn(i: Intent?): Uri? = when (i?.action) { Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java); Intent.ACTION_EDIT -> i.data; else -> null }?.takeIf { it.scheme == "content" }
+    private fun photoIn(i: Intent?): Uri? = if (i == null || i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) null else when (i.action) { Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java); Intent.ACTION_EDIT -> i.data; else -> null }?.takeIf { it.scheme == "content" }
 }
 
 @Composable
@@ -73,9 +73,9 @@ private fun Home(shared: MutableState<Uri?>, m: ShotModel = viewModel(), edit: E
     val finish = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) edit.open(ToFinish(it)) }
     LaunchedEffect(m, edit) { edit.finder = m::onPhone }
     // A photo from another app is opened at once, unless a finish would be lost. While a copy is being saved it waits.
-    LaunchedEffect(Unit) { edit.takeUp(shared.value == null) }
-    val loses = shared.value != null && edit.unsaved && edit.saving == null
-    LaunchedEffect(shared.value, edit.saving == null, loses) { val s = shared.value; if (s != null && edit.saving == null && !loses) { shared.value = null; settings = false; choosing = false; edit.open(ToFinish(s)) } }
+    LaunchedEffect(Unit) { edit.takeUp() }
+    val free = edit.awake && !edit.opening && edit.saving == null; val loses = shared.value != null && free && edit.unsaved
+    LaunchedEffect(shared.value, free, loses) { val s = shared.value; if (s != null && free && !loses) { shared.value = null; settings = false; choosing = false; edit.open(ToFinish(s)) } }
     if (loses) AlertDialog({ shared.value = null }, { Button({ edit.save(edit.savedBefore) }) { Text("Save it first") } }, dismissButton = { TextButton({ edit.close() }) { Text("Don't save it") } }, title = { Text("Open the other photo?") }, text = { Text("The finish you're working on isn't saved yet.") })
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { edit.putDown() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { camera = allowed() }

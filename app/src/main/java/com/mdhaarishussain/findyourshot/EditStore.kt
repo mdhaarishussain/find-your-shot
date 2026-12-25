@@ -79,7 +79,9 @@ class EditStore(private val context: Context) {
         val name = (context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Look").removeSuffix(".cube").removeSuffix(".CUBE").replace(Regex("[/\\\\:\\p{Cntrl}]"), " ").trim().take(40).ifEmpty { "Look" }
         val bytes = context.contentResolver.openInputStream(uri)?.use { s -> val b = s.readNBytesUpTo(40_000_000); if (b.size >= 40_000_000) throw IOException("This look is too big"); b } ?: throw IOException("The file could not be opened")
         val text = bytes.decodeToString(); val table = Cube.read(text)
-        looks.mkdirs(); File(looks, "$name.cube").writeText(text); synchronized(this) { read["file:$name.cube"] = table }; return "file:$name.cube"
+        // Another look under a name that is taken gets a name of its own, because older finishes may still need the first one.
+        looks.mkdirs(); var f = File(looks, "$name.cube"); var i = 2; while (f.exists() && f.readText() != text) f = File(looks, "$name ${i++}.cube")
+        f.writeText(text); synchronized(this) { read["file:${f.name}"] = table }; return "file:${f.name}"
     }
 
     private fun java.io.InputStream.readNBytesUpTo(most: Int): ByteArray { val o = java.io.ByteArrayOutputStream(); val b = ByteArray(1 shl 16); while (o.size() < most) { val n = read(b); if (n < 0) break; o.write(b, 0, n) }; return o.toByteArray() }

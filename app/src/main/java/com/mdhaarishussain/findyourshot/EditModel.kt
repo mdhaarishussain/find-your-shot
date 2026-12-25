@@ -90,7 +90,7 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
 
     fun open(j: ToFinish) {
         if (saving != null) return
-        job?.cancel(); opening = true; saved = null
+        job?.cancel(); opening = true; saved = null; reopening = j.draft
         job = viewModelScope.launch {
             val new = j.draft?.id ?: j.kept?.id ?: store.newId(); val again = j.kept != null || j.draft != null; var o: Original? = null
             try {
@@ -107,23 +107,27 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
                 }
                 val p = o!!; val b = withContext(Dispatchers.IO) { p.small(SHOWN) }; val r = withContext(Dispatchers.Default) { Pictures.rgb(b) }; val m = withContext(Dispatchers.Default) { Maps(r) }
                 leaveBehind(); chip.photo(b, m); id = new; maps = m; small = r; table = b; kept = j.kept; asked = false; chosen = -1; repair = -1; turn = j.turn; things = emptyList(); ideas = emptyList(); idea = -1; lastIdea = -1; strength = 100f; looks = emptyMap()
-                past.clear(); past.add(Step(e, -1, 100f)); at = 0; steps = 1; edit = e; clean = if (j.draft != null) null else e; original = p; o = null; opening = false; redrawMasks(null, e); remend(null, e)
-                if (j.kept == null) think(b)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { Log.e(ShotModel.TAG, "open", e); opening = false; message = if (again) "The photo for this finish is gone, so it can't be opened." else "That photo couldn't be opened." } catch (e: OutOfMemoryError) { opening = false; message = "That photo is too big for this phone's memory." } finally { o?.close() }
+                past.clear(); past.add(Step(e, -1, 100f)); at = 0; steps = 1; edit = e; clean = if (j.draft != null) null else e; original = p; o = null; opening = false; reopening = null; redrawMasks(null, e); remend(null, e)
+                if (j.kept == null) think(b, apply = j.draft == null)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { Log.e(ShotModel.TAG, "open", e); opening = false; reopening = null; message = if (again) "The photo for this finish is gone, so it can't be opened." else "That photo couldn't be opened." } catch (e: OutOfMemoryError) { opening = false; reopening = null; message = "That photo is too big for this phone's memory." } finally { o?.close() }
         }
     }
 
     /** Lets go of the photo that is open. What was only kept for it goes too, unless a copy was saved. */
     private fun leaveBehind() {
-        val old = original; val was = id; val keep = kept != null; synchronized(waiting) { waiting.clear() }; under = null; cutouts.clear(); toMend = null; closer?.cancel()
+        val old = original; val was = id; val keep = kept != null; synchronized(waiting) { waiting.clear() }; under = null; cutouts.clear(); toMend = null; closer?.cancel(); frames = emptyList(); framesFor = null; frame = -1
         original = null; table = null; small = null
         if (old != null) viewModelScope.launch(Dispatchers.IO) { old.close(); store.dropDraft(); if (!keep) store.forget(was) }
     }
 
     /** Puts the open finish down when the app goes into the background, since the phone may stop it there. */
-    fun putDown() { val o = original ?: return; if (unsaved) runCatching { store.putDown(EditStore.Draft(id, o.uri, turn, kept, edit.copy())) } else store.dropDraft() }
-    /** Goes on where [putDown] left off, when there is something. @param now false when another photo is about to be opened */
-    fun takeUp(now: Boolean) { if (original != null || opening) return; viewModelScope.launch { val d = withContext(Dispatchers.IO) { val rests = store.waiting(); runCatching { store.tidy(began, rests) }; if (now) store.takeUp() else null } ?: return@launch; if (original == null && !opening) { open(ToFinish(d.photo, d.turn, kept = d.kept, draft = d)); message = "Here's the photo you were working on." } } }
+    fun putDown() { val o = original ?: run { reopening?.let { runCatching { store.putDown(it) } }; return }; if (unsaved) runCatching { store.putDown(EditStore.Draft(id, o.uri, turn, kept, edit.copy())) } else store.dropDraft() }
+    /** A finish that was put down and is being opened again. Until it is open, going away puts it down once more. */
+    private var reopening: EditStore.Draft? = null
+    /** False until it is known whether a finish was put down. A photo from another app waits for that. */
+    var awake by mutableStateOf(false); private set
+    /** Goes on where [putDown] left off, when there is something. */
+    fun takeUp() { if (awake) return; viewModelScope.launch { val d = withContext(Dispatchers.IO) { runCatching { store.tidy(began, store.waiting()) }; store.takeUp() }; awake = true; if (d == null) return@launch; if (original == null && !opening) { open(ToFinish(d.photo, d.turn, kept = d.kept, draft = d)); message = "Here's the photo you were working on." } } }
 
     /** A photo that this app saved itself can always be read again. */
     private fun ours(uri: Uri) = uri.authority == android.provider.MediaStore.AUTHORITY && runCatching { app.contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.OWNER_PACKAGE_NAME), null, null, null)?.use { it.moveToFirst() && it.getString(0) == app.packageName } }.getOrNull() == true
@@ -134,17 +138,17 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
 
     // ---- suggestions ----
 
-    private suspend fun think(b: Bitmap) {
+    private suspend fun think(b: Bitmap, apply: Boolean) {
         thinking = true
         try {
             // The finder works on a picture of 640 pixels. Places are kept as shares of the photo.
             find(b)
             val l = withContext(Dispatchers.Default) { Finishes.suggest(seen(), seenThings()) }
-            ideas = l; if (l.isNotEmpty() && edit.plain()) use(0)
+            ideas = l; if (apply && l.isNotEmpty() && edit.plain()) use(0)
         } finally { thinking = false }
     }
 
-    private suspend fun find(b: Bitmap) { asked = true; val r = small ?: return; val k = minOf(1.0, Finder.SCAN_SIDE / max(r.w, r.h).toDouble()); things = finder(b)?.things?.map { Thing(it.name, it.sure, it.box.scaled(1 / (r.w * k), 1 / (r.h * k))) } ?: emptyList() }
+    private suspend fun find(b: Bitmap) { asked = true; val r = small ?: return; val k = minOf(1.0, Finder.SCAN_SIDE / max(r.w, r.h).toDouble()); val l = finder(b)?.things?.map { Thing(it.name, it.sure, it.box.scaled(1 / (r.w * k), 1 / (r.h * k))) } ?: emptyList(); if (small === r) things = l }
     private var asked = false
     /** Looks for people and things in a photo that was opened again, where no suggestion was needed. */
     fun lookForThings() { val b = table ?: return; if (!asked) viewModelScope.launch { find(b) } }
@@ -295,7 +299,8 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
                 val now = edit.shape.copy().also { it.crop = Box(0.0, 0.0, 1.0, 1.0) }
                 if (now != framesFor) {
                     val t = withContext(Dispatchers.Default) { cut(s, Warp(now, s.w, s.h)) }; val b = withContext(Dispatchers.Default) { picture(t) }
-                    frames = finder(b)?.ideas?.map { it.frame.scaled(1.0 / t.w, 1.0 / t.h) } ?: emptyList(); framesFor = now; frame = -1
+                    val l = finder(b)?.ideas?.map { it.frame.scaled(1.0 / t.w, 1.0 / t.h) } ?: emptyList(); if (small !== s) return@launch
+                    frames = l; framesFor = now; frame = -1
                 }
                 if (frames.isEmpty()) { message = "I couldn't find a frame in this one."; return@launch }
                 frame = (frame + 1) % frames.size; change { it.shape.crop = Warp.fit(it.shape, frames[frame], o.w, o.h) }; settle()
@@ -315,7 +320,7 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
                 for (i in px.indices) { val r = (t.px[i * 3].toInt() and 255) / 255f; val g = (t.px[i * 3 + 1].toInt() and 255) / 255f; val b = (t.px[i * 3 + 2].toInt() and 255) / 255f; if (q == null) { c[0] = r; c[1] = g; c[2] = b } else q.at(r, g, b, c); px[i] = (255 shl 24) or ((c[0] * 255 + .5f).toInt() shl 16) or ((c[1] * 255 + .5f).toInt() shl 8) or (c[2] * 255 + .5f).toInt() }
                 out[k] = Bitmap.createBitmap(px, t.w, t.h, Bitmap.Config.ARGB_8888)
             }
-            withContext(Dispatchers.Main) { looks = out; loaded = l }
+            withContext(Dispatchers.Main) { if (small === s) { looks = out; loaded = l } }
         }
     }
     fun loadLook(uri: Uri) {
@@ -328,14 +333,14 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
 
     /** @param over replace the copy that this finish was saved to before, never the photo itself */
     fun save(over: Boolean = false) {
-        val o = original ?: return; if (saving != null) return
+        val o = original ?: return; if (saving != null || opening) return
         val e = edit.copy(); val p = plan(e) ?: return; val which = id; val before = kept?.copy; saving = 0f; saved = null
         viewModelScope.launch {
             try {
                 drawing?.join()
                 val (k, remembered) = withContext(Dispatchers.IO) {
                     // A copy that another finish started from has to stay.
-                    val old = if (over && before != null && store.all().none { it.photo.authority == before.authority && it.photo.lastPathSegment == before.lastPathSegment }) before else null
+                    val old = if (over && before != null && store.all().none { number(it.photo) == number(before) }) before else null
                     val w = Warp(e.shape, o.w, o.h); o.hold()
                     val u = try { Pictures.finished(app, old) { out -> chip.save(o, p, w, Mender.of(e.repairs, o.w, o.h) { q -> o.part(q) }, out) { f -> saving = f } } } finally { o.letGo() }
                     val t = runCatching { Pictures.scaled(Pictures.open(app, u, 480), 320) }.getOrNull(); val k = Kept(which, o.uri, turn, u, System.currentTimeMillis()); k to runCatching { store.keep(k, e, t) }.isSuccess
@@ -345,6 +350,8 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
             } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (x: Exception) { Log.e(ShotModel.TAG, "save", x); message = "The copy wasn't saved: ${x.message ?: "no reason given"}" } catch (x: OutOfMemoryError) { message = "The photo was too big for this phone's memory." } finally { saving = null }
         }
     }
+    /** The number of a photo in the gallery, however the app that chose it writes it down. */
+    private fun number(u: Uri) = u.lastPathSegment?.substringAfterLast(':')
     val savedBefore get() = kept?.copy != null
 
     fun forget(k: Kept) { viewModelScope.launch { withContext(Dispatchers.IO) { store.forget(k.id) }; recall() } }

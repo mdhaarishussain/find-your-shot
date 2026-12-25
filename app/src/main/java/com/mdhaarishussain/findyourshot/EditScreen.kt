@@ -120,7 +120,7 @@ class Lay(view: IntSize, aspect: Double, zoom: Float, pan: Offset, room: Float) 
 @Composable
 fun EditScreen(m: EditModel, onClose: () -> Unit) {
     val o = m.original
-    if (o == null) { Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(), Arrangement.Center, Alignment.CenterHorizontally) { CircularProgressIndicator(); Spacer(Modifier.height(20.dp)); Text("Opening the photo") }; return }
+    if (o == null || m.opening) { Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(), Arrangement.Center, Alignment.CenterHorizontally) { CircularProgressIndicator(); Spacer(Modifier.height(20.dp)); Text("Opening the photo") }; return }
     // Each photo starts on its suggestion. One that the phone stopped in the background comes back where it was left.
     val which = o.uri.toString(); var tab by rememberSaveable(which) { mutableStateOf(Tab.Finish) }; var tools by rememberSaveable(which) { mutableStateOf(false) }; var leaving by remember { mutableStateOf(false) }; var comparing by remember { mutableStateOf(false) }
     var zoom by remember(o) { mutableFloatStateOf(1f) }; var pan by remember(o) { mutableStateOf(Offset.Zero) }; var size by remember { mutableStateOf(IntSize.Zero) }; var held by remember { mutableStateOf<String?>(null) }; var shows by remember(o) { mutableStateOf(false) }
@@ -225,8 +225,11 @@ private fun Touch(lay: Lay, zoom: Float, pan: Offset, size: IntSize, move: (Floa
                 var at = d.position
                 while (true) { val ev = awaitPointerEvent(); if (ev.changes.count { it.pressed } > 1) { many = true; break }; val c = ev.changes.firstOrNull { it.id == d.id } ?: return@awaitEachGesture; if (!c.pressed) { c.consume(); t.tap(d.position); return@awaitEachGesture }; at = c.position; if ((at - d.position).getDistance() > viewConfiguration.touchSlop) break }
                 if (!many && t.start(d.position)) {
-                    t.move(at)
-                    while (true) { val ev = awaitPointerEvent(); if (ev.changes.count { it.pressed } > 1) { if (ev.changes.maxOf { it.uptimeMillis } - d.uptimeMillis < 250) t.drop() else t.end(); many = true; break }; val c = ev.changes.firstOrNull { it.id == d.id }; if (c == null || !c.pressed) { t.end(); return@awaitEachGesture }; if (c.positionChanged()) { c.historical.forEach { h -> t.move(h.position) }; t.move(c.position); c.consume() } }
+                    var quit = false                                                                 // a second finger right after the first means that the photo should move
+                    try {
+                        t.move(at)
+                        while (true) { val ev = awaitPointerEvent(); if (ev.changes.count { it.pressed } > 1) { quit = ev.changes.maxOf { it.uptimeMillis } - d.uptimeMillis < 250; many = true; break }; val c = ev.changes.firstOrNull { it.id == d.id }; if (c == null || !c.pressed) return@awaitEachGesture; if (c.positionChanged()) { c.historical.forEach { h -> t.move(h.position) }; t.move(c.position); c.consume() } }
+                    } finally { if (quit) t.drop() else t.end() }
                 }
             }
             val quick = if (t != null) true else withTimeoutOrNull(260) {
@@ -234,7 +237,7 @@ private fun Touch(lay: Lay, zoom: Float, pan: Offset, size: IntSize, move: (Floa
                 true
             }
             if (quick == null) {                                                                    // resting: show the photo as it was
-                show(true); while (true) { val ev = awaitPointerEvent(); ev.changes.forEach { it.consume() }; if (ev.changes.size > 1) { many = true; break }; if (ev.changes.none { it.pressed }) break }; show(false); if (!many) return@awaitEachGesture
+                try { show(true); while (true) { val ev = awaitPointerEvent(); ev.changes.forEach { it.consume() }; if (ev.changes.size > 1) { many = true; break }; if (ev.changes.none { it.pressed }) break } } finally { show(false) }; if (!many) return@awaitEachGesture
             }
             if (!moved && !many) {
                 val now = d.uptimeMillis; if (now - last < 320 && (d.position - lastAt).getDistance() < 80) { last = 0; if (z > 1.05f) go(1f, Offset.Zero) else { val c = Offset(s.width / 2f, s.height / 2f); set(3f, (c - d.position) * 2f + Offset.Zero) } } else { last = now; lastAt = d.position }; return@awaitEachGesture
@@ -255,7 +258,7 @@ private fun Note(text: String, modifier: Modifier) = Surface(modifier.padding(to
 @Composable
 private fun Hold(@DrawableRes id: Int, says: String, on: (Boolean) -> Unit) {
     val set by rememberUpdatedState(on)
-    Box(Modifier.size(48.dp).clip(CircleShape).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); set(true); while (true) { val ev = awaitPointerEvent(); ev.changes.forEach { it.consume() }; if (ev.changes.none { it.pressed }) break }; set(false) } }.semantics { contentDescription = says }, Alignment.Center) { Glyph(id, null) }
+    Box(Modifier.size(48.dp).clip(CircleShape).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); try { set(true); while (true) { val ev = awaitPointerEvent(); ev.changes.forEach { it.consume() }; if (ev.changes.none { it.pressed }) break } } finally { set(false) } } }.semantics { contentDescription = says }, Alignment.Center) { Glyph(id, null) }
 }
 
 // ---------------------------------------------------------------- the suggestion

@@ -59,9 +59,12 @@ class Original private constructor(private val context: Context, val uri: Uri, p
         private val STORY = listOf(ExifInterface.TAG_DATETIME, ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME_DIGITIZED, ExifInterface.TAG_OFFSET_TIME, ExifInterface.TAG_OFFSET_TIME_ORIGINAL, ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, ExifInterface.TAG_MAKE, ExifInterface.TAG_MODEL, ExifInterface.TAG_F_NUMBER, ExifInterface.TAG_EXPOSURE_TIME, ExifInterface.TAG_ISO_SPEED_RATINGS, ExifInterface.TAG_FOCAL_LENGTH,
             ExifInterface.TAG_GPS_LATITUDE, ExifInterface.TAG_GPS_LATITUDE_REF, ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_LONGITUDE_REF, ExifInterface.TAG_GPS_ALTITUDE, ExifInterface.TAG_GPS_ALTITUDE_REF)
 
+        /** Android writes the exposure in ten thousandths of a second. A very short one would come out wrong, so it is left out. */
+        private fun written(v: String): Boolean { val x = (v.toDoubleOrNull() ?: return false) * 10_000; return x >= 1 && (x - kotlin.math.floor(x)) / x < .02 }
+
         /** Which way up a photo that isn't a JPEG is stored (some phones save HEIC files), and what it says about itself, put into the form that a JPEG carries. */
         private fun story(context: Context, uri: Uri): Pair<Int, ByteArray?> = (context.contentResolver.openFileDescriptor(uri, "r") ?: throw IOException("The photo is gone")).use { d ->
-            val from = ExifInterface(d.fileDescriptor); val said = STORY.mapNotNull { t -> from.getAttribute(t)?.let { t to it } }; val f = File.createTempFile("story", ".jpg", context.cacheDir)
+            val from = ExifInterface(d.fileDescriptor); val said = STORY.mapNotNull { t -> from.getAttribute(t)?.let { t to it } }.filter { (t, v) -> t != ExifInterface.TAG_EXPOSURE_TIME || written(v) }; val f = File.createTempFile("story", ".jpg", context.cacheDir)
             try {
                 from.getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) to if (said.isEmpty()) null else runCatching {
                     f.outputStream().use { Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it) }
