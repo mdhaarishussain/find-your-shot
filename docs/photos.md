@@ -22,6 +22,8 @@ code, and the lines are the ones it draws.
 | Pool in the valley | Brodie Vissers | Magdeleine | `outdoor-mineral-pool_by_brodie_vissers.jpg` |
 | Propeller | Travis Soule | StockSnap | `old_airplane_by_travis_soule.jpg` |
 | Rose | Monika Murren | Magdeleine | `blossom_by_monika_murren.jpg` |
+| Cat, in the editor's screens | Bastian Greshake Tzovaras | Magdeleine | `cat_on_back_by_bastian_greshake_tzovaras.jpg` |
+| Light bulbs, in the editor's screens | Kari Shea | StockSnap | `light_bulb_by_kari_shea.jpg` |
 | Cup, in the editor's screens | Rachel Michetti | scikit-image | not from there: one of the app's own examples |
 | Meadow, in the film and the editor's screens | Poly Haven | Poly Haven | not from there: a view from the panorama "Spruit Sunrise" |
 

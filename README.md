@@ -133,8 +133,9 @@ Four photos, each finished by the app's own code. In quotes is what the app says
 </table>
 
 - **Too much of it?** One slider, **How much**, takes the finish back a little or all the way.
-- **Another mood?** Tap **Another idea**: lower sun, softer light, fuller colours, a darker sky,
-  cooler shadows, or black and white. It offers only what suits the scene.
+- **Another mood?** Tap **Another idea**: light on each part, lower sun, softer light, fuller
+  colours, a darker sky, cooler shadows, or black and white. A dark night gets lit up. It offers
+  only what suits the scene.
 - **Changed your mind later?** Your photo is still there, and the last 60 finishes can be opened
   and changed again.
 
@@ -147,6 +148,12 @@ photo to see it as it was, and keep the one you like.
   <img src="docs/assets/readme/edit-colour.webp" width="32%" alt="The tool Colour. Under the photo is a colour wheel for the dark, middle and light parts.">
   <img src="docs/assets/readme/edit-crop.webp" width="32%" alt="The tool Crop. The photo is a little tilted, and a golden spiral lies over the part that is kept.">
   <img src="docs/assets/readme/edit-spot.webp" width="32%" alt="The tool Spots. A straight blend makes the lower part of a photo of a cup darker.">
+</p>
+
+<p align="center">
+  <img src="docs/assets/readme/edit-parts.webp" width="32%" alt="The idea Light on each part. A cat on its back is lighter than the blanket around it.">
+  <img src="docs/assets/readme/edit-glow.webp" width="32%" alt="The tool Glow. Light bulbs spill soft light and long streaks into a dark room.">
+  <img src="docs/assets/readme/edit-print.webp" width="32%" alt="The tool Print. The same photo has a white border like an instant picture, and the date in orange in its corner.">
 </p>
 
 | | Tool | What it can do |
