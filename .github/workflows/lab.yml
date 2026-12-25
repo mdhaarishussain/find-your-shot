@@ -1,0 +1,98 @@
+name: Reels lab
+# Only on the branch editor-lab: builds a test app that sits beside the published one, tries it, and leaves app and screens in the private draft "test-build".
+on:
+  push:
+    branches: [editor-lab]
+permissions:
+  contents: read
+concurrency:
+  group: reels-lab
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/models
+          key: models-${{ hashFiles('tools/models/convert.py') }}
+          fail-on-cache-miss: true
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: editor-lab-test-key }
+      - name: Build
+        run: |
+          ./gradlew :core:test :app:assembleRelease -PtestBuild --console=plain 2>&1 | tee build.log | grep -vE "^(> Task|w: )" | tail -60; test "${PIPESTATUS[0]}" = 0
+          cp app/build/outputs/apk/release/app-release.apk find-your-shot-test.apk; ls -la find-your-shot-test.apk; sha256sum find-your-shot-test.apk
+      - uses: actions/cache/save@v4
+        with: { path: find-your-shot-test.apk, key: "app-${{ github.run_id }}-${{ github.run_attempt }}" }
+
+  phone:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: finish, android: 33, w: 720, h: 1600, dpi: 300, parts: finish spots unsaved }
+          - { name: small, android: 35, w: 720, h: 1280, dpi: 320, parts: finish spots reels unsaved }
+          - { name: big, android: 33, w: 1080, h: 2400, dpi: 420, parts: big }
+          - { name: new, android: 35, w: 1080, h: 2400, dpi: 420, parts: reels film }
+          - { name: old, android: 29, w: 720, h: 1280, dpi: 320, parts: film reels }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: find-your-shot-test.apk, key: "app-${{ github.run_id }}-${{ github.run_attempt }}", fail-on-cache-miss: true }
+      - name: Fast virtual machine
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Tools
+        run: |
+          mkdir -p lab-out; pip install -q uiautomator2 grpcio grpcio-tools pillow numpy; python tools/lab/big.py lab-in
+      - name: The phone
+        run: |
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"; echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+          sdkmanager --install "emulator" "platform-tools" "system-images;android-${{ matrix.android }};google_apis;x86_64" > lab-out/sdk.log 2>&1 || tail -20 lab-out/sdk.log
+          echo no | avdmanager create avd -n m32 -k "system-images;android-${{ matrix.android }};google_apis;x86_64" --force
+          printf 'hw.lcd.width=${{ matrix.w }}\nhw.lcd.height=${{ matrix.h }}\nhw.lcd.density=${{ matrix.dpi }}\nhw.ramSize=4096\nhw.cpu.ncore=4\nhw.keyboard=yes\nhw.gpu.enabled=yes\nhw.gpu.mode=swiftshader_indirect\nhw.camera.front=none\ndisk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/m32.avd/config.ini"
+      - name: Use the app
+        env: { APP_ID: com.mdhaarishussain.findyourshot.test, SAMPLE: "${{ matrix.sample }}" }
+        run: |
+          export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+          bash tools/lab/run.sh find-your-shot-test.apk emulated ${{ matrix.parts }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "lab-${{ matrix.name }}", path: lab-out, retention-days: 1 }
+
+  leave:
+    needs: [build, phone]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions: { contents: write, actions: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: find-your-shot-test.apk, key: "app-${{ github.run_id }}-${{ github.run_attempt }}" }
+      - uses: actions/download-artifact@v4
+        with: { path: seen, pattern: lab-* }
+      - name: Into the private draft
+        run: |
+          test "$(gh api repos/$GH_REPO/releases/493715474 --jq .draft)" = true || exit 1
+          tar czf reels-seen.tgz seen; mv find-your-shot-test.apk find-your-shot-reels-test.apk; ls -la
+          for f in reels-seen.tgz find-your-shot-reels-test.apk; do
+            old=$(gh api repos/$GH_REPO/releases/493715474/assets --jq ".[]|select(.name==\"$f\")|.id"); [ -n "$old" ] && gh api -X DELETE repos/$GH_REPO/releases/assets/$old
+            curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" --data-binary @$f "https://uploads.github.com/repos/$GH_REPO/releases/493715474/assets?name=$f" | head -c 200; echo; done
+      - name: Remove the app from the cache and the screens from public view
+        if: always()
+        run: |
+          gh cache list --key "app-${{ github.run_id }}-" --json id --jq '.[].id' | xargs -r -n 1 gh cache delete
+          gh api repos/$GH_REPO/actions/runs/${{ github.run_id }}/artifacts --jq '.artifacts[].id' | xargs -r -n 1 -I{} gh api -X DELETE repos/$GH_REPO/actions/artifacts/{}

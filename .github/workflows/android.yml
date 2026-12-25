@@ -5,7 +5,7 @@ name: Build and try
 # download: it passes from job to job in the cache and is removed at the end. Only the test phones' screens and logs are kept.
 on:
   push:
-    branches: ["**"]
+    branches: ["main"]
     paths-ignore: ["**.md", "docs/**", "tools/pictures/**", ".github/ISSUE_TEMPLATE/**", ".github/workflows/release.yml", ".editorconfig"]
   workflow_dispatch:
 
