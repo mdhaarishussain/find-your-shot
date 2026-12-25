@@ -354,7 +354,7 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
     fun showLooks() {
         val s = small ?: return
         viewModelScope.launch(Dispatchers.Default) {
-            val t = seen().fit(150); val out = LinkedHashMap<String, Bitmap>(); val l = store.loaded(); val c = FloatArray(4)
+            val t = seen(edit.shape).fit(150); val out = LinkedHashMap<String, Bitmap>(); val l = store.loaded(); val c = FloatArray(4)
             for (k in listOf("") + l + Looks.ALL.map { it.id }) {
                 val q = if (k.isEmpty()) null else store.cube(k) ?: continue; val px = IntArray(t.w * t.h)
                 for (i in px.indices) { val r = (t.px[i * 3].toInt() and 255) / 255f; val g = (t.px[i * 3 + 1].toInt() and 255) / 255f; val b = (t.px[i * 3 + 2].toInt() and 255) / 255f; if (q == null) { c[0] = r; c[1] = g; c[2] = b } else q.at(r, g, b, c); px[i] = (255 shl 24) or ((c[0] * 255 + .5f).toInt() shl 16) or ((c[1] * 255 + .5f).toInt() shl 8) or (c[2] * 255 + .5f).toInt() }

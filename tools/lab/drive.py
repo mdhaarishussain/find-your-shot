@@ -229,7 +229,7 @@ def film():
     before = len(saved()); d(description="Take the photo").click(); note(has("Saved to your photos", 25), "a photo is taken"); time.sleep(1); shot("film-taken"); note(has("in the look Silver", 3) and len(saved()) == before + 2, "it is saved twice, as it was and in the look")
     c = grey(newest("film.jpg")); note(c < 6, f"the copy is in the look (colour {c:.0f})"); tap("Finish it"); note(patient(), "and it can be finished"); time.sleep(1); shot("film-finish"); note(grey(middle()) < 6, "with the look still on")
     tap("All tools"); time.sleep(.6); tool("Looks"); time.sleep(1.5); d.swipe(d.info["displayWidth"] * .2, d(text="Looks")[-1].info["bounds"]["top"] - 150, d.info["displayWidth"] * .9, d(text="Looks")[-1].info["bounds"]["top"] - 150, .2); time.sleep(1); d(description="Look: None").click(); time.sleep(1.5); tool("Finish"); time.sleep(.6); tap("Another idea"); time.sleep(2); note(grey(middle()) > 8, "a look that was taken off stays off with another idea")
-     d.press("back"); time.sleep(.6); tap("Leave without saving", 2); time.sleep(1); tap("Take another", 3); time.sleep(1)
+    d.press("back"); time.sleep(.6); tap("Leave without saving", 2); time.sleep(1); tap("Take another", 3); time.sleep(1)
     if light: d(description="Brightness").click(); time.sleep(.8); note(any(t.startswith("\u2212") for t in texts()), "the brightness stays for the next photo"); shot("film-light-again"); bar("Brightness", .4); time.sleep(.5)
     d(descriptionStartsWith="Look:").click(); time.sleep(.6)
     for _ in range(8):
