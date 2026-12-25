@@ -78,8 +78,9 @@ like a person: it opens it, scans, follows the words until the app says "That's 
 photo, looks away and comes back, opens the settings, and then taps around at random 1,200 times.
 It also finishes photos: it opens, changes, compares, saves and opens them again, on a small screen
 too. It stops the app halfway and checks that the unsaved finish is still there, and it finishes a
-HEIC photo that lies on its side. A photo of 50 million pixels was saved in 12 seconds there, with
-the app never using more than 280 MB of memory.
+HEIC photo that lies on its side. A photo of 50 million pixels was saved at full size in 12 to 28
+seconds there, depending on the computer behind the virtual phone, with the app never using more
+than 300 MB of memory.
 The results of the latest run are under [Actions](https://github.com/mdhaarishussain/find-your-shot/actions/workflows/android.yml).
 
 ## What hasn't been measured
