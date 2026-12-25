@@ -4,6 +4,19 @@ What changed in each version. The format is based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added
+
+- **Finishing a photo**, one you just took or any from the gallery. The app suggests a finish that
+  suits the photo and says why. Another idea changes the mood, and every tool is one tap behind it:
+  light, curves, colour, single colours, colour wheels, looks and `.cube` files, crop, straighten
+  and upright walls, clarity, haze, sharpening, noise, corners and grain.
+- **One part by itself**: a person or thing the app found, a colour point, a circle, a straight blend
+  or a brush. Small repairs cover a speck with picture from close by.
+- Your photo is never changed. A copy is saved at full size, and a finish can be opened again later.
+- **Lines to help** in the camera and the crop: thirds, golden ratio, golden spiral, diagonals and
+  middle.
+- The app opens photos that another app shares or sends for editing.
+
 ## [0.1.0] - 2026-12-23
 
 The first version.

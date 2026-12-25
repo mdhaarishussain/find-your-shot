@@ -14,6 +14,18 @@ and no server of its own.
 It doesn't ask for your location, your contacts or your whole gallery. When you choose a photo,
 Android gives the app that one photo. It saves its own photos in the folder Find Your Shot.
 
+## If you finish a photo
+
+That happens on the phone too, without internet. The app keeps the numbers of your last 60 finishes
+and a small picture of each, so that you can open them again. If the phone stops the app while you
+work, the unsaved finish is kept until you come back. For a photo that another app shared,
+and for a shot whose frame can still be moved, it keeps a copy of its own. All of it is in the app's
+private storage, is left out of backups and goes when you remove the app.
+
+The finished copy keeps the date and the camera of your photo. For photos from your gallery, Android
+hides the place from the app, so the copy doesn't have it. If another app shares a photo with its place
+still in it, the copy keeps that too.
+
 ## If you connect Claude or Gemini
 
 - **What is sent:** one copy of the scanned picture for each scan, about 900 pixels on its longer

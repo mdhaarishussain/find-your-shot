@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
 import com.mdhaarishussain.findyourshot.core.SceneAi
+import com.mdhaarishussain.findyourshot.core.edit.Guides
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -19,6 +20,10 @@ class Settings(context: Context) {
     var service: SceneAi.Service
         get() = SceneAi.Service.entries.firstOrNull { it.name == prefs.getString("service", null) } ?: SceneAi.Service.CLAUDE
         set(v) = prefs.edit { putString("service", v.name) }
+
+    var guide: Guides.Kind
+        get() = Guides.Kind.entries.firstOrNull { it.name == prefs.getString("guide", null) } ?: Guides.Kind.NONE
+        set(v) = prefs.edit { putString("guide", v.name) }
 
     var keepWhole: Boolean
         get() = prefs.getBoolean("keepWhole", false)

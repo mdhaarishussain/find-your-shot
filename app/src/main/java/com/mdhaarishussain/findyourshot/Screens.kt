@@ -4,11 +4,13 @@ import android.graphics.Bitmap
 import androidx.annotation.DrawableRes
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -54,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -77,9 +80,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.mdhaarishussain.findyourshot.core.Box as Part
+import com.mdhaarishussain.findyourshot.core.edit.Guides
 
 @Composable
-fun Glyph(@DrawableRes id: Int, says: String?, modifier: Modifier = Modifier) = Icon(painterResource(id), says, modifier)
+fun Glyph(@DrawableRes id: Int, says: String?, modifier: Modifier = Modifier, tint: Color = androidx.compose.material3.LocalContentColor.current) = Icon(painterResource(id), says, modifier, tint)
 
 /** The shared shape of every working screen: a slim bar, one big picture, and what to do about it. */
 @Composable
@@ -95,7 +99,7 @@ private fun Stagey(bar: @Composable RowScope.() -> Unit, picture: @Composable Bo
 // ---------------------------------------------------------------- camera
 
 @Composable
-fun CameraScreen(m: ShotModel, onSettings: () -> Unit, onPhotos: () -> Unit) {
+fun CameraScreen(m: ShotModel, onSettings: () -> Unit, onPhotos: () -> Unit, onFinish: (ToFinish) -> Unit) {
     val context = LocalContext.current; val owner = LocalLifecycleOwner.current; val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FIT_CENTER } }
     var rig by remember { mutableStateOf<Rig?>(null) }
     LaunchedEffect(owner, m.restarts) {
@@ -113,6 +117,7 @@ fun CameraScreen(m: ShotModel, onSettings: () -> Unit, onPhotos: () -> Unit) {
                 Text(if (m.connected) "${m.service.label} connected" else "AI not connected yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.weight(1f))
+            IconButton(m::nextLines) { Icon(painterResource(R.drawable.ic_guide), "Guide lines: ${guideName(m.lines)}", tint = if (m.lines == Guides.Kind.NONE) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary) }
             IconButton(onSettings) { Glyph(R.drawable.ic_settings, "Settings") }
         },
         picture = {
@@ -125,7 +130,7 @@ fun CameraScreen(m: ShotModel, onSettings: () -> Unit, onPhotos: () -> Unit) {
                     if (say.isNotEmpty()) Says(say, fits, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
                 }
                 is Stage.Taken -> Image(stage.picture.asImageBitmap(), "The photo you took", Modifier.fillMaxSize().background(Color.Black), contentScale = ContentScale.Fit)
-                Stage.Ready -> rig?.let { r -> Zooms(r, zoomed.value, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) { z -> zoomed.value = z; r.zoomTo(z) } }
+                Stage.Ready -> rig?.let { r -> if (m.lines != Guides.Kind.NONE) Canvas(Modifier.fillMaxSize()) { guideLines(m.lines, m.linesTurn, Rect(0f, 0f, size.width, size.height), .4f) }; Zooms(r, zoomed.value, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) { z -> zoomed.value = z; r.zoomTo(z) } }
             }
             if (m.cameraTrouble != null) Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("The camera didn't start", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.height(8.dp))
@@ -151,12 +156,12 @@ fun CameraScreen(m: ShotModel, onSettings: () -> Unit, onPhotos: () -> Unit) {
                         FilledTonalButton({ m.startOver() }, Modifier.weight(1f).height(56.dp)) { Text("Start over") }
                         Button({ m.startOver(); m.find() }, Modifier.weight(1f).height(56.dp)) { Text("Look again") }
                     } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Labelled(R.drawable.ic_next, "Another idea", stage.found.ideas.size > 1, m::nextIdea)
+                        Labelled(R.drawable.ic_next, "Another idea", stage.found.ideas.size > 1, act = m::nextIdea)
                         val fits by remember { derivedStateOf { m.look?.fits == true } }; Shutter(76, fits, !m.busy, shoot)
                         Labelled(R.drawable.ic_close, "Start over", true) { m.startOver() }
                     }
                 }
-                is Stage.Taken -> TakenPanel(m, stage, "Take another")
+                is Stage.Taken -> TakenPanel(m, stage, "Take another", onFinish)
             }
         },
     )
@@ -189,7 +194,7 @@ private fun Shutter(size: Int, ready: Boolean, enabled: Boolean, take: () -> Uni
 }
 
 @Composable
-private fun Labelled(@DrawableRes id: Int, label: String, enabled: Boolean, act: () -> Unit) = Column(Modifier.width(96.dp).clip(MaterialTheme.shapes.medium).clickable(enabled, onClick = act).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+fun Labelled(@DrawableRes id: Int, label: String, enabled: Boolean, wide: androidx.compose.ui.unit.Dp = 96.dp, act: () -> Unit) = Column(Modifier.width(wide).clip(MaterialTheme.shapes.medium).clickable(enabled, onClick = act).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     val ink = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
     Icon(painterResource(id), null, tint = ink); Spacer(Modifier.height(4.dp)); Text(label, color = ink, style = MaterialTheme.typography.labelMedium)
 }
@@ -211,19 +216,20 @@ private fun Waiting(by: String, body: String, cancel: () -> Unit) {
 }
 
 @Composable
-private fun TakenPanel(m: ShotModel, t: Stage.Taken, again: String) {
+private fun TakenPanel(m: ShotModel, t: Stage.Taken, again: String, onFinish: (ToFinish) -> Unit) {
     val context = LocalContext.current
     Words("Saved to your photos", "It's in Pictures, in the folder ${Pictures.FOLDER}.")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        FilledTonalButton({ share(context, t.uri) }, Modifier.weight(1f).height(56.dp)) { Glyph(R.drawable.ic_share, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Share") }
-        Button({ m.afterTaken() }, Modifier.weight(1f).height(56.dp)) { Text(again) }
+        FilledTonalIconButton({ share(context, t.uri) }, Modifier.size(56.dp)) { Glyph(R.drawable.ic_share, "Share") }
+        FilledTonalButton({ m.afterTaken() }, Modifier.weight(1f).height(56.dp), contentPadding = PaddingValues(horizontal = 8.dp)) { Text(again) }
+        Button({ onFinish(t.finish) }, Modifier.weight(1f).height(56.dp), contentPadding = PaddingValues(horizontal = 8.dp)) { Glyph(R.drawable.ic_finish, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Finish it") }
     }
 }
 
 // ---------------------------------------------------------------- a photo from the gallery
 
 @Composable
-fun PhotoScreen(m: ShotModel) {
+fun PhotoScreen(m: ShotModel, onFinish: (ToFinish) -> Unit) {
     val o = m.opened ?: return; val stage = m.stage; val b = o.picture
     Stagey(
         bar = { IconButton({ m.closePhoto() }) { Glyph(R.drawable.ic_back, "Back") }; Text("Your photo", style = MaterialTheme.typography.titleMedium); if (o.credit != null) Text(o.credit, Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 2) },
@@ -245,7 +251,7 @@ fun PhotoScreen(m: ShotModel) {
                         Button(m::saveCut, Modifier.weight(1f).height(56.dp), enabled = !m.busy) { Text("Save this photo") }
                     }
                 }
-                is Stage.Taken -> TakenPanel(m, stage, "Done")
+                is Stage.Taken -> TakenPanel(m, stage, "Done", onFinish)
                 Stage.Ready -> { Words("I couldn't read this one", "Try another photo."); Button({ m.closePhoto() }, Modifier.fillMaxWidth().height(56.dp)) { Text("Back") } }
             }
         },
@@ -254,14 +260,27 @@ fun PhotoScreen(m: ShotModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChooseSheet(onClose: () -> Unit, onGallery: () -> Unit, onSample: (Sample) -> Unit) = ModalBottomSheet(onDismissRequest = onClose) {
-    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-        Text("Find the shot in a photo", style = MaterialTheme.typography.titleLarge)
-        Button(onGallery, Modifier.fillMaxWidth().padding(top = 16.dp).height(56.dp)) { Glyph(R.drawable.ic_photo, null); Spacer(Modifier.width(10.dp)); Text("Choose from your photos") }
+fun ChooseSheet(recent: List<Kept>, small: (String) -> Bitmap?, onClose: () -> Unit, onFind: () -> Unit, onFinish: () -> Unit, onSample: (Sample) -> Unit, onKept: (Kept) -> Unit) = ModalBottomSheet(onDismissRequest = onClose) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+        Text("Start from a photo", style = MaterialTheme.typography.titleLarge)
+        Button(onFind, Modifier.fillMaxWidth().padding(top = 16.dp).height(56.dp)) { Glyph(R.drawable.ic_frame, null); Spacer(Modifier.width(10.dp)); Text("Find the shot in it") }
+        FilledTonalButton(onFinish, Modifier.fillMaxWidth().padding(top = 10.dp).height(56.dp)) { Glyph(R.drawable.ic_finish, null); Spacer(Modifier.width(10.dp)); Text("Finish its light and colour") }
+        if (recent.isNotEmpty()) {
+            Text("Change a finish you made", Modifier.padding(top = 20.dp, bottom = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) { recent.take(20).forEach { k -> KeptPicture(k, small, Modifier.size(92.dp).clip(MaterialTheme.shapes.medium).clickable { onKept(k) }) } }
+        }
         Text("Or try one of these", Modifier.padding(top = 20.dp, bottom = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Sample.entries.forEach { s -> SamplePicture(s, Modifier.weight(1f).aspectRatio(1f).clip(MaterialTheme.shapes.medium).clickable { onSample(s) }) } }
     }
 }
+
+@Composable
+private fun KeptPicture(k: Kept, small: (String) -> Bitmap?, modifier: Modifier) {
+    val b by produceState<Bitmap?>(null, k.id, k.at) { value = withContext(Dispatchers.IO) { small(k.id) } }
+    b?.let { Image(remember(it) { it.asImageBitmap() }, "A finish you made", modifier, contentScale = ContentScale.Crop) } ?: Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant))
+}
+
+fun guideName(k: Guides.Kind) = when (k) { Guides.Kind.NONE -> "none"; Guides.Kind.THIRDS -> "thirds"; Guides.Kind.GOLDEN -> "golden ratio"; Guides.Kind.SPIRAL -> "golden spiral"; Guides.Kind.DIAGONALS -> "diagonals"; Guides.Kind.CENTRE -> "middle" }
 
 @Composable
 private fun SamplePicture(s: Sample, modifier: Modifier) {

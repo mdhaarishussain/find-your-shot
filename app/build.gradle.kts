@@ -15,6 +15,9 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         // x86_64 is only for the test phone in the cloud. It stays in, so that the file that was tested is the file people install.
+        // A test build sits beside the published app instead of asking people to remove it first.
+        manifestPlaceholders["label"] = "@string/app_name"
+        if (project.hasProperty("testBuild")) { applicationIdSuffix = ".test"; versionNameSuffix = "-test"; manifestPlaceholders["label"] = "Find Your Shot test" }
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 

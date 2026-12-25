@@ -21,6 +21,8 @@ import com.mdhaarishussain.findyourshot.core.Idea
 import com.mdhaarishussain.findyourshot.core.SceneAi
 import com.mdhaarishussain.findyourshot.core.Tracker
 import com.mdhaarishussain.findyourshot.core.Upright
+import com.mdhaarishussain.findyourshot.core.edit.Guides
+import com.mdhaarishussain.findyourshot.core.edit.Shape
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -50,11 +52,11 @@ sealed interface Stage {
     data class Looking(val by: String) : Stage
     /** A frame is pinned in the scene. */
     data class Guiding(val found: Found, val index: Int) : Stage { val idea get() = found.ideas[index] }
-    data class Taken(val picture: Bitmap, val uri: Uri) : Stage
+    data class Taken(val picture: Bitmap, val uri: Uri, val finish: ToFinish) : Stage
 }
 
 /** A photo opened from the gallery or the samples. */
-class Opened(val picture: Bitmap, val credit: String?)
+class Opened(val picture: Bitmap, val credit: String?, val from: Uri?)
 
 class ShotModel(private val app: Application) : AndroidViewModel(app) {
     val settings = Settings(app)
@@ -80,7 +82,7 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
     }
     private val one = Mutex()
 
-    private suspend fun onPhone(b: Bitmap): Finder.Result? = withContext(Dispatchers.Default) {
+    suspend fun onPhone(b: Bitmap): Finder.Result? = withContext(Dispatchers.Default) {
         val m = loading.await() ?: return@withContext null
         one.withLock { runCatching { Finder.find(Pictures.rgb(b), m) }.onFailure { Log.e(TAG, "find", it) }.getOrNull() }
     }
@@ -242,7 +244,7 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
             delay(7000); if (!shots.compareAndSet(mine, mine + 1)) return@launch
             Log.w(TAG, "no photo came"); val live = spare; spare = null; spareNext = false; restarts++
             if (live == null) { busy = false; message = "The camera didn't give a photo. I've restarted it, so try again."; return@launch }
-            keep { val cut = Pictures.cut(live, seen, quarter); if (framed && settings.keepWhole) Pictures.saveWhole(app, Pictures.jpeg(live)); cut }
+            keep({ null }) { val cut = Pictures.cut(live, seen, quarter); if (framed && settings.keepWhole) Pictures.saveWhole(app, Pictures.jpeg(live)); cut }
             message = "The camera didn't give its full photo, so I kept the smaller live picture."
         }
         r.capture.takePicture(executor, object : ImageCapture.OnImageCapturedCallback() {
@@ -251,19 +253,20 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
                 spare = null; spareNext = false
                 val turn = image.imageInfo.rotationDegrees; val crop = Rect(image.cropRect)
                 val jpeg = image.use { i -> val b = i.planes[0].buffer; b.rewind(); ByteArray(b.remaining()).also { b.get(it) } }
-                keep { val cut = Pictures.cut(jpeg, part, turn, quarter, crop); if (framed && settings.keepWhole) Pictures.saveWhole(app, jpeg); cut }
+                keep({ Pictures.toFinish(app, jpeg, part, turn, quarter, crop) }) { val cut = Pictures.cut(jpeg, part, turn, quarter, crop); if (framed && settings.keepWhole) Pictures.saveWhole(app, jpeg); cut }
             }
 
             override fun onError(e: ImageCaptureException) { Log.e(TAG, "take", e); if (!shots.compareAndSet(mine, mine + 1)) return; spare = null; spareNext = false; viewModelScope.launch { busy = false; message = "The camera didn't take that one. Try again." } }
         })
     }
 
-    private fun keep(make: () -> Bitmap) {
+    /** @param more the whole photo with the cut in it, for finishing, or null to finish the saved one */
+    private fun keep(more: () -> ToFinish?, make: () -> Bitmap) {
         viewModelScope.launch {
             busy = true
             try {
-                val (b, uri) = withContext(Dispatchers.IO) { val b = make(); b to Pictures.save(app, b) }
-                clearFrame(); lastShot = uri; stage = Stage.Taken(withContext(Dispatchers.Default) { Pictures.scaled(b, 1600) }, uri)
+                val (b, uri) = withContext(Dispatchers.IO) { val b = make(); b to Pictures.save(app, b) }; val f = withContext(Dispatchers.IO) { runCatching(more).getOrNull() } ?: ToFinish(uri)
+                clearFrame(); lastShot = uri; stage = Stage.Taken(withContext(Dispatchers.Default) { Pictures.scaled(b, 1600) }, uri, f)
             } catch (e: Exception) {
                 Log.e(TAG, "keep", e); message = "The photo wasn't saved: ${e.message ?: "no reason given"}"
             } catch (e: OutOfMemoryError) {
@@ -276,8 +279,8 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
 
     // ---- a photo from the gallery ----
 
-    fun openPhoto(uri: Uri) = open { Opened(Pictures.open(app, uri), null) }
-    fun openSample(s: Sample) = open { Opened(Pictures.sample(app, s.file), s.credit) }
+    fun openPhoto(uri: Uri) = open { Opened(Pictures.open(app, uri), null, uri) }
+    fun openSample(s: Sample) = open { Opened(Pictures.sample(app, s.file), s.credit, Uri.fromFile(Pictures.sampleFile(app, s.file))) }
 
     private fun open(read: () -> Opened) {
         job?.cancel(); clearFrame()
@@ -292,7 +295,7 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
     fun saveCut() {
         val o = opened ?: return; val i = (stage as? Stage.Guiding)?.idea ?: return
         if (busy) return
-        keep {
+        keep({ o.from?.let { u -> ToFinish(u, shape = Shape.of(i.frame.scaled(1.0 / o.picture.width, 1.0 / o.picture.height), 0), own = u.path?.takeIf { u.scheme == "file" }?.let(::File)) } }) {
             val f = i.frame; val x = f.x0.toInt().coerceIn(0, o.picture.width - 2); val y = f.y0.toInt().coerceIn(0, o.picture.height - 2)
             Bitmap.createBitmap(o.picture, x, y, f.w().toInt().coerceIn(1, o.picture.width - x), f.h().toInt().coerceIn(1, o.picture.height - y))
         }
@@ -301,6 +304,16 @@ class ShotModel(private val app: Application) : AndroidViewModel(app) {
     fun closePhoto() { job?.cancel(); opened = null; stage = Stage.Ready; clearFrame() }
 
     fun afterTaken() { if (opened != null) closePhoto() else { stage = Stage.Ready; rig?.zoomTo(zoomBefore) } }
+
+    // ---- lines over the camera ----
+
+    var lines by mutableStateOf(settings.guide); private set
+    var linesTurn by mutableStateOf(0); private set
+    /** The next kind of lines. The spiral comes by four times, once for each corner. */
+    fun nextLines() {
+        if (lines == Guides.Kind.SPIRAL && linesTurn < 3) { linesTurn++; return }
+        linesTurn = 0; lines = Guides.Kind.entries[(lines.ordinal + 1) % Guides.Kind.entries.size]; settings.guide = lines
+    }
 
     // ---- settings ----
 

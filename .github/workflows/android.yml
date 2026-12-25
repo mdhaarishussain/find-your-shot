@@ -1,7 +1,7 @@
 name: Build and try
 
 # Builds the app and runs the core tests, then uses the same file on a phone in the cloud that is set up like a budget Samsung
-# (720 x 1600, 4 GB of memory, Android 13), with a camera that a script can turn. The app itself is never left behind as a
+# (720 x 1600, 4 GB of memory, Android 13), with a camera that a script can turn, and on a small and a sharp screen. The app itself is never left behind as a
 # download: it passes from job to job in the cache and is removed at the end. Only the test phones' screens and logs are kept.
 on:
   push:
@@ -64,6 +64,9 @@ jobs:
           - { name: newer, android: 35, camera: virtualscene, parts: camera gone }
           - { name: full-photo, android: 33, camera: emulated, parts: camera settings }
           - { name: rough, android: 33, camera: virtualscene, parts: gone careless }
+          - { name: editor, android: 33, camera: emulated, parts: finish spots unsaved }
+          - { name: editor-small, android: 35, camera: emulated, parts: finish spots unsaved, w: 720, h: 1280, dpi: 320 }
+          - { name: editor-large-photos, android: 33, camera: emulated, parts: big, w: 1080, h: 2400, dpi: 420 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -78,14 +81,15 @@ jobs:
       - name: Tools
         run: |
           mkdir -p lab-out
-          pip install -q uiautomator2 grpcio grpcio-tools
+          pip install -q uiautomator2 grpcio grpcio-tools pillow numpy
+          python tools/lab/big.py lab-in
       - name: The phone
         run: |
           export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"; echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
           sdkmanager --install "emulator" "platform-tools" "system-images;android-${{ matrix.android }};google_apis;x86_64" > lab-out/sdk.log 2>&1 || tail -20 lab-out/sdk.log
           echo no | avdmanager create avd -n m32 -k "system-images;android-${{ matrix.android }};google_apis;x86_64" --force
-          printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=300\nhw.ramSize=4096\nhw.cpu.ncore=4\nhw.keyboard=yes\nhw.gpu.enabled=yes\nhw.gpu.mode=swiftshader_indirect\nhw.camera.front=none\ndisk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/m32.avd/config.ini"
+          printf 'hw.lcd.width=${{ matrix.w || 720 }}\nhw.lcd.height=${{ matrix.h || 1600 }}\nhw.lcd.density=${{ matrix.dpi || 300 }}\nhw.ramSize=4096\nhw.cpu.ncore=4\nhw.keyboard=yes\nhw.gpu.enabled=yes\nhw.gpu.mode=swiftshader_indirect\nhw.camera.front=none\ndisk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/m32.avd/config.ini"
       - name: Use the app
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH

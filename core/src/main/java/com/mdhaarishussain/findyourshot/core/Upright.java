@@ -42,5 +42,11 @@ public final class Upright {
         return new int[] {Math.min(l, x0 + cw - 1), Math.min(t, y0 + ch - 1), Math.max(l + 1, r), Math.max(t + 1, o)};
     }
 
+    /** The other way round: where a part of the chip's whole picture lies in the upright one, 0 to 1. */
+    public static Box onUpright(int[] r, int turn, int w, int h) {
+        double a = (double) r[0] / w, b = (double) r[1] / h, c = (double) r[2] / w, d = (double) r[3] / h;
+        switch (turn) { case 90: return new Box(1 - d, a, 1 - b, c); case 180: return new Box(1 - c, 1 - d, 1 - a, 1 - b); case 270: return new Box(b, 1 - c, d, 1 - a); default: return new Box(a, b, c, d); }
+    }
+
     private static double clamp(double v) { return Math.max(0, Math.min(1, v)); }
 }
