@@ -212,6 +212,9 @@ def reels():
 IDEAS = {"Keep it dark", "Let it glow", "Clear the air", "Let in some light", "Truer colours", "More depth", "Calm the bright parts", "Wake the colours", "A light touch", "Light on each part", "Light up the night", "Full colour", "Low sun", "Soft and bright", "Strong shapes", "Cool and quiet", "Black and white", "Light on the cat"}
 
 # 5e. the camera set to a look, and to another brightness
+def slider():
+    """What the brightness slider looks like, since a script can't read the number on it."""
+    b = d(description="Brightness").info["bounds"]; return d.screenshot().crop((b["left"] + 40, b["top"] + 10, b["right"] - 40, b["bottom"] - 10)).tobytes()
 def film():
     def middle(): i = d.screenshot(); return i.crop((int(i.width * .2), int(i.height * .15), int(i.width * .8), int(i.height * .5)))
     note(d(text="Find the shot", enabled=True).exists(timeout=25), "the camera is there"); time.sleep(2)
@@ -225,7 +228,7 @@ def film():
         b = d(text="None").info["bounds"] if d(text="None").exists else None; y = (b["top"] + b["bottom"]) // 2 if b else y0; y0 = y; w = d.info["displayWidth"]; d.swipe(w * .8, y, w * .25, y, .3); time.sleep(.6)
     d(text="Silver").click(); time.sleep(2.5); shot("film-silver"); now = grey(middle()); note(now < 4 if new else now > 8, "the camera's picture turns black and white" if new else "the camera's picture stays as it is on this older phone")
     light = d(description="Brightness").exists(timeout=2); note(light or not new, "the brightness can be set where the camera allows it")
-    if light: d(description="Brightness").click(); time.sleep(.8); was = view(); bar("Brightness", -.4); time.sleep(1.5); shot("film-light"); note(view() != was, "and the picture gets darker"); d(description="Take the photo").click(); has("Saved to your photos", 25); tap("Take another"); time.sleep(1.5); d(description="Brightness").click(); time.sleep(.8); note(any(t.startswith("\u2212") for t in texts()), "the brightness stays for the next photo"); shot("film-light-again")
+    if light: d(description="Brightness").click(); time.sleep(.8); was = view(); bar("Brightness", -.4); time.sleep(1.5); shot("film-light"); note(view() != was, "and the picture gets darker"); set_to = slider(); d(description="Take the photo").click(); has("Saved to your photos", 25); tap("Take another"); time.sleep(1.5); d(description="Brightness").click(); time.sleep(.8); note(slider() == set_to, "the brightness stays for the next photo"); shot("film-light-again")
     before = len(saved()); d(description="Take the photo").click(); note(has("Saved to your photos", 25), "a photo is taken"); time.sleep(1); shot("film-taken"); note(has("in the look Silver", 3) and len(saved()) == before + 2, "it is saved twice, as it was and in the look")
     c = grey(newest("film.jpg")); note(c < 6, f"the copy is in the look (colour {c:.0f})"); tap("Finish it"); note(patient(), "and it can be finished"); time.sleep(1); shot("film-finish"); note(grey(middle()) < 6, "with the look still on")
     tap("All tools"); time.sleep(.6); tool("Looks"); time.sleep(1.5); d.swipe(d.info["displayWidth"] * .2, d(text="Looks")[-1].info["bounds"]["top"] - 150, d.info["displayWidth"] * .9, d(text="Looks")[-1].info["bounds"]["top"] - 150, .2); time.sleep(1); d(description="Look: None").click(); time.sleep(1.5); d.press("back"); time.sleep(.8); d(text="Another idea").click(timeout=8); time.sleep(2); shot("film-look-off"); note(any(t in IDEAS for t in texts()) and grey(middle()) > 8, "a look that was taken off stays off with another idea")
