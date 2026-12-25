@@ -15,7 +15,7 @@ public final class Cutout {
     /** @param box where the thing is, as shares of the photo @return one byte a pixel, w x h, 255 for the thing */
     public static byte[] mask(Rgb photo, Box box, int w, int h) {
         Rgb s = photo.fit(SIDE); int sw = s.w, sh = s.h; double mx = Math.max(3.0 / sw, box.w() * .12), my = Math.max(3.0 / sh, box.h() * .10);
-        int x0 = at(box.x0 - mx, sw), y0 = at(box.y0 - my, sh), x1 = Math.max(x0 + 2, at(box.x1 + mx, sw)), y1 = Math.max(y0 + 2, at(box.y1 + my, sh)), n = sw * sh; float[] lab = new float[n * 3], p = new float[n], t = new float[3];
+        int x0 = at(box.x0 - mx, sw), y0 = at(box.y0 - my, sh), x1 = Math.min(sw, Math.max(x0 + 2, at(box.x1 + mx, sw))), y1 = Math.min(sh, Math.max(y0 + 2, at(box.y1 + my, sh))), n = sw * sh; float[] lab = new float[n * 3], p = new float[n], t = new float[3];
         for (int i = 0; i < n; i++) { Colour.toLab(Colour.toLinear((s.px[i * 3] & 255) / 255f), Colour.toLinear((s.px[i * 3 + 1] & 255) / 255f), Colour.toLinear((s.px[i * 3 + 2] & 255) / 255f), t); lab[i * 3] = t[0]; lab[i * 3 + 1] = t[1] * 2.2f; lab[i * 3 + 2] = t[2] * 2.2f; }
 
         // Where it can be at all, and how likely before looking at colours: surely not outside the box, most likely in its middle.

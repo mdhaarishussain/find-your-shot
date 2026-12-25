@@ -117,11 +117,11 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
     private fun leaveBehind() {
         val old = original; val was = id; val keep = kept != null; synchronized(waiting) { waiting.clear() }; under = null; cutouts.clear(); toMend = null; closer?.cancel(); frames = emptyList(); framesFor = null; frame = -1
         original = null; table = null; small = null
-        if (old != null) viewModelScope.launch(Dispatchers.IO) { old.close(); store.dropDraft(); if (!keep) store.forget(was) }
+        if (old != null) viewModelScope.launch(Dispatchers.IO) { old.close(); store.dropDraft(was); if (!keep) store.forget(was) }
     }
 
     /** Puts the open finish down when the app goes into the background, since the phone may stop it there. */
-    fun putDown() { val o = original ?: run { reopening?.let { runCatching { store.putDown(it) } }; return }; if (unsaved) runCatching { store.putDown(EditStore.Draft(id, o.uri, turn, kept, edit.copy())) } else store.dropDraft() }
+    fun putDown() { val o = original ?: run { reopening?.let { runCatching { store.putDown(it) } }; return }; if (unsaved) runCatching { store.putDown(EditStore.Draft(id, o.uri, turn, kept, edit.copy())) } else store.dropDraft(id) }
     /** A finish that was put down and is being opened again. Until it is open, going away puts it down once more. */
     private var reopening: EditStore.Draft? = null
     /** False until it is known whether a finish was put down. A photo from another app waits for that. */
@@ -211,13 +211,13 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
     private class Wanted(val photo: Rgb, val spot: Spot, val w: Int, val h: Int)
     private val waiting = LinkedHashMap<Int, Wanted>(); private var drawing: Job? = null; private var busy = false
     /** Outlines are looked for once, since that takes a moment. */
-    private val cutouts = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+    private val cutouts = java.util.concurrent.ConcurrentHashMap<Pair<Rgb, String>, ByteArray>()
     /** Everything under the newest stroke, so that a long painting doesn't get slower and slower. */
     private class Under(val of: Wanted, val head: List<Spot.Stroke>, val mask: ByteArray)
     @Volatile private var under: Under? = null
     private fun maskFor(q: Wanted): ByteArray {
         val p = q.spot; val b = p.box; val n = p.strokes.size
-        val start = if (p.kind == Spot.Kind.SUBJECT && b != null) cutouts.getOrPut(b.joinToString()) { Cutout.mask(q.photo, Box(b[0].toDouble(), b[1].toDouble(), b[2].toDouble(), b[3].toDouble()), q.w, q.h) } else null
+        val start = if (p.kind == Spot.Kind.SUBJECT && b != null) cutouts.getOrPut(q.photo to b.joinToString()) { Cutout.mask(q.photo, Box(b[0].toDouble(), b[1].toDouble(), b[2].toDouble(), b[3].toDouble()), q.w, q.h) } else null
         if (n < 2) return Masks.strokes(p.strokes, q.w, q.h, p.soft, start)
         val head = p.strokes.subList(0, n - 1); val u = under
         val base = if (u != null && u.of.photo === q.photo && u.of.spot.soft == p.soft && u.of.spot.kind == p.kind && java.util.Arrays.equals(u.of.spot.box, b) && u.head == head) u.mask else Masks.strokes(head, q.w, q.h, p.soft, start).also { under = Under(q, head, it) }
@@ -324,8 +324,8 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
     fun loadLook(uri: Uri) {
-        viewModelScope.launch {
-            try { val k = withContext(Dispatchers.IO) { store.load(uri) }; change { it.look = k; it.lookStrength = 100f }; settle(); showLooks() } catch (e: Exception) { message = e.message ?: "That look couldn't be read." }
+        val o = original; viewModelScope.launch {
+            try { val k = withContext(Dispatchers.IO) { store.load(uri) }; if (original === o) { change { it.look = k; it.lookStrength = 100f }; settle(); showLooks() } } catch (e: Exception) { message = e.message ?: "That look couldn't be read." }
         }
     }
 
@@ -342,10 +342,10 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
                     // A copy that another finish started from has to stay.
                     val old = if (over && before != null && store.all().none { number(it.photo) == number(before) }) before else null
                     val w = Warp(e.shape, o.w, o.h); o.hold()
-                    val u = try { Pictures.finished(app, old) { out -> chip.save(o, p, w, Mender.of(e.repairs, o.w, o.h) { q -> o.part(q) }, out) { f -> saving = f } } } finally { o.letGo() }
+                    val u = try { Pictures.finished(app, old) { out -> chip.save(o, p, w, Mender.of(e.repairs, o.w, o.h, all = true) { q -> o.part(q) }, out) { f -> saving = f } } } finally { o.letGo() }
                     val t = runCatching { Pictures.scaled(Pictures.open(app, u, 480), 320) }.getOrNull(); val k = Kept(which, o.uri, turn, u, System.currentTimeMillis()); k to runCatching { store.keep(k, e, t) }.isSuccess
                 }
-                kept = k; clean = e; saved = k.copy; withContext(Dispatchers.IO) { store.dropDraft() }; recall()
+                kept = k; clean = e; saved = k.copy; withContext(Dispatchers.IO) { store.dropDraft(which) }; recall()
                 if (!remembered) message = "The copy is saved. There was no room to remember how it was made, so it can't be changed later."
             } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (x: Exception) { Log.e(ShotModel.TAG, "save", x); message = "The copy wasn't saved: ${x.message ?: "no reason given"}" } catch (x: OutOfMemoryError) { message = "The photo was too big for this phone's memory." } finally { saving = null }
         }

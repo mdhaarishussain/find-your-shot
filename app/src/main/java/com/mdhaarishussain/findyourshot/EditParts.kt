@@ -118,7 +118,7 @@ fun CurveBox(curve: Curve, ink: Color, change: (Curve) -> Unit, done: () -> Unit
     val now by rememberUpdatedState(curve); val set by rememberUpdatedState(change); val end by rememberUpdatedState(done); val grid = Color.White.copy(alpha = .10f)
     Canvas(
         modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer).systemGestureExclusion().semantics { contentDescription = "Tone curve" }
-            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { p -> val i = now.points.indices.minByOrNull { abs(now.points[it][0] - p.x / size.width) } ?: -1; if (i > 0 && i < now.points.size - 1 && abs(now.points[i][0] - p.x / size.width) < .1f) { set(now.copy().also { it.points.removeAt(i) }); end() } }) }
+            .pointerInput(Unit) { detectTapGestures(onTap = { p -> val x = p.x / size.width; val c = now.copy(); if (abs(1 - p.y / size.height - c.at(x)) < .2f) { c.grab(x, c.at(x), .075f); if (c.points.size > now.points.size) { set(c); end() } } }, onDoubleTap = { p -> val i = now.points.indices.minByOrNull { abs(now.points[it][0] - p.x / size.width) } ?: -1; if (i > 0 && i < now.points.size - 1 && abs(now.points[i][0] - p.x / size.width) < .1f) { set(now.copy().also { it.points.removeAt(i) }); end() } }) }
             .pointerInput(Unit) {
                 var i = -1; var c = now
                 detectDragGestures(onDragStart = { p -> c = now.copy(); i = c.grab(p.x / size.width, c.at(p.x / size.width), .075f) }, onDragEnd = { i = -1; end() }, onDragCancel = { i = -1; end() }) { e, d ->

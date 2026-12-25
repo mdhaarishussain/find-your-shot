@@ -52,12 +52,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (savedInstanceState == null) shared.value = photoIn(intent)
+        shared.value = if (savedInstanceState == null) photoIn(intent) else androidx.core.os.BundleCompat.getParcelable(savedInstanceState, SHARED, Uri::class.java)
         setContent { FindYourShotTheme { Surface(Modifier.fillMaxSize()) { Home(shared) } } }
     }
 
     /** A photo that came from another app, by way of its share or edit button. */
     private val shared = mutableStateOf<Uri?>(null)
+    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); outState.putParcelable(SHARED, shared.value) }          // it may still wait for an answer
+    private companion object { const val SHARED = "shared" }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); photoIn(intent)?.let { shared.value = it } }
     private fun photoIn(i: Intent?): Uri? = if (i == null || i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) null else when (i.action) { Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java); Intent.ACTION_EDIT -> i.data; else -> null }?.takeIf { it.scheme == "content" }
 }

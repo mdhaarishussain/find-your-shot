@@ -31,7 +31,7 @@ public final class Exif {
         for (int[] t : new int[][] {{0x0100, w}, {0x0101, h}}) { at = find(e, first, t[0]); if (at >= 0) put(e, at, t[1]); }
         int sub = find(e, first, 0x8769); if (sub >= 0) { int d = dir(e, four(e, sub + 8)); for (int[] t : new int[][] {{0xa002, w}, {0xa003, h}}) { at = d < 0 ? -1 : find(e, d, t[0]); if (at >= 0) put(e, at, t[1]); } }
         // Android blanks the place in a photo that it hands to an app without the permission for places. A place of nothing but zeros would read as a spot in the sea.
-        int gps = find(e, first, 0x8825); if (gps >= 0 && !place(e, dir(e, four(e, gps + 8)))) { int n = two(e, first), last = first + 2 + (n - 1) * 12; System.arraycopy(e, gps + 12, e, gps, last - gps); two(e, first, n - 1); }
+        int gps = find(e, first, 0x8825); if (gps >= 0 && !place(e, dir(e, four(e, gps + 8)))) { int n = two(e, first), last = first + 2 + (n - 1) * 12; if (last + 16 <= e.length) { System.arraycopy(e, gps + 12, e, gps, last - gps + 4); two(e, first, n - 1); } }           // the pointer to the next list moves along
         // The copy is in ordinary sRGB, whatever the camera used.
         sub = find(e, first, 0x8769); int in = sub < 0 ? -1 : dir(e, four(e, sub + 8)); at = find(e, in, 0xa001); if (at >= 0) put(e, at, 1);
         int other = find(e, in, 0xa005); at = other < 0 ? -1 : find(e, dir(e, four(e, other + 8)), 1); if (at >= 0 && e[at + 8] == 'R' && e[at + 9] == '0' && e[at + 10] == '3') { e[at + 9] = '9'; e[at + 10] = '8'; }

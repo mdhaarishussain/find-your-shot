@@ -71,7 +71,7 @@ public final class Finishes {
         private void haze() {
             float[] v = new float[n]; int k = 0, ups = 0, lows = 0; float up = 0, low = 0;
             for (int i = 0; i < n; i++) if (light[i] < .9f) { float x = v[k++] = 1 - (maps.close[i * 4 + 2] * light[i] + maps.close[i * 4 + 3]); if (i / w < h * .45f) { up += x; ups++; } else if (i / w > h * .7f) { low += x; lows++; } }
-            if (k < n / 4 || empty > .8f) return;
+            if (k == 0 || k < n / 4 || empty > .8f) return;
             v = Arrays.copyOf(v, k); Arrays.sort(v); haze = clamp((at(.012) - .2) / .14, 0, 1) * clamp((.06 - colour) / .03, 0, 1) * clamp((v[k / 2] - .1) / .14, 0, 1) * clamp((up / Math.max(1, ups) - low / Math.max(1, lows) - .06) / .1, 0, 1);
         }
 

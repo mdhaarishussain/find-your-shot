@@ -57,7 +57,8 @@ class EditStore(private val context: Context) {
             Draft(id, photo, turn, if (Json.get(m, "kept") == true) Kept(id, photo, turn, (Json.get(m, "copy") as? String)?.let(Uri::parse), (Json.get(m, "at") as Double).toLong()) else null, Edit.read(Json.get(m, "edit") as String))
         }.getOrNull()
     }
-    fun dropDraft() { draft.delete() }
+    /** @param id only when it belongs to this finish */
+    fun dropDraft(id: String) { if (waiting() == id) draft.delete() }
     /** Whose folder has to stay because its finish is put down. */
     fun waiting(): String? = runCatching { Json.get(Json.read(draft.readText()), "id") as? String }.getOrNull()
 

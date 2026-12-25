@@ -169,7 +169,7 @@ fun EditScreen(m: EditModel, onClose: () -> Unit) {
             val saved = m.saved; val saving = m.saving
             when {
                 saved != null -> SavedPanel(m, saved, Modifier.height(max(panel + 8.dp, 224.dp)), onClose)
-                saving != null -> Column(Modifier.fillMaxWidth().height(if (tools) panel + 60.dp else max(panel + 8.dp, 224.dp)).padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.SpaceBetween) { Lines("Saving your copy", "At full size, ${warpSize(e, o)}."); LinearProgressIndicator({ saving }, Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp)) }
+                saving != null -> Column(Modifier.fillMaxWidth().height(if (tools) panel + 60.dp else max(panel + 8.dp, 224.dp)).padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.SpaceBetween) { Lines("Saving your copy", if (o.reduced) "At ${warpSize(e, o)}. This kind of file can't be saved larger here." else "At full size, ${warpSize(e, o)}."); LinearProgressIndicator({ saving }, Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp)) }
                 !tools -> FinishPanel(m, Modifier.height(max(panel + 8.dp, 224.dp))) { tools = true; tab = Tab.Light }
                 else -> {
                     Box(Modifier.fillMaxWidth().height(panel).padding(horizontal = 16.dp)) {
@@ -205,7 +205,7 @@ private fun Picture(chip: Chip, onShown: () -> Unit) { val shown by rememberUpda
             private var s: Surface? = null
             override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { s = Surface(t); chip.window(s, h) }
             override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) { chip.window(s, h) }
-            override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { chip.window(null, 0); chip.settle(); s?.release(); s = null; return true }
+            override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { val old = s; s = null; chip.window(null, 0) { old?.release(); t.release() }; return false }
             override fun onSurfaceTextureUpdated(t: SurfaceTexture) = shown()
         }
     }

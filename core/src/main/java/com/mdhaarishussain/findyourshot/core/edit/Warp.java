@@ -55,7 +55,7 @@ public final class Warp {
         double cx = want.cx(), cy = want.cy();
         // If the middle itself is outside, walk it towards the middle of the photo first.
         for (int i = 0; i < 40 && !t.inside(new Box(cx - .01, cy - .01, cx + .01, cy + .01)); i++) { cx += (.5 - cx) * .15; cy += (.5 - cy) * .15; }
-        double lo = .02, hi = 1;
+        double lo = .02, hi = 1; while (lo > 1e-5 && !t.inside(new Box(cx - want.w() / 2 * lo, cy - want.h() / 2 * lo, cx + want.w() / 2 * lo, cy + want.h() / 2 * lo))) lo /= 2;
         for (int i = 0; i < 30; i++) { double k = (lo + hi) / 2, a = want.w() / 2 * k, b = want.h() / 2 * k; if (t.inside(new Box(cx - a, cy - b, cx + a, cy + b))) lo = k; else hi = k; }
         double a = want.w() / 2 * lo, b = want.h() / 2 * lo; return new Box(cx - a, cy - b, cx + a, cy + b);
     }

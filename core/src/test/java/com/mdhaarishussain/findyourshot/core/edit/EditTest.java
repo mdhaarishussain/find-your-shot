@@ -118,6 +118,8 @@ public class EditTest {
         assertTrue(new Curve().flat()); assertFalse(c.flat());
     }
 
+    @Test public void aCurveThatOnlyMovesItsEndsIsNotFlat() { assertTrue(new Curve().flat()); assertTrue(new Curve(0, 0, .4f, .4f, 1, 1).flat()); assertFalse(new Curve(.25f, .25f, 1, 1).flat()); assertFalse(new Curve(0, 0, .8f, .8f).flat()); }
+
     @Test public void pointsOfACurveDontPassEachOther() {
         Curve c = new Curve(); int i = c.grab(.5f, .5f, .05f); assertEquals(1, i); c.move(1, 3, 2); assertTrue(c.points.get(1)[0] < 1 && c.points.get(1)[1] <= 1); c.move(1, -3, -2); assertTrue(c.points.get(1)[0] > 0 && c.points.get(1)[1] >= 0);
         for (int k = 0; k < 20; k++) c.grab((k + .5f) / 20, .5f, .01f); assertTrue(c.points.size() <= 9);
@@ -142,6 +144,8 @@ public class EditTest {
         Box part = new Box(.2, .1, .6, .5);
         for (int k = 0; k < 4; k++) { Warp w = new Warp(Shape.of(part, k), 4000, 3000); Box n = w.needs(0, 0, 1, 1); assertEquals(part.x0, n.x0, 1e-9); assertEquals(part.y0, n.y0, 1e-9); assertEquals(part.x1, n.x1, 1e-9); assertEquals(part.y1, n.y1, 1e-9); }
     }
+
+    @Test public void aVeryLongPhotoCanBeTiltedToo() { Shape s = new Shape(); s.tilt = 45; Box b = Warp.fit(s, s.crop, 10000, 100); assertTrue(b.w() > 0 && Warp.fits(s, b, 10000, 100)); }
 
     @Test public void aStraightenedPhotoHasNoEmptyCorners() {
         for (int t = -45; t <= 45; t += 5) for (int v = -100; v <= 100; v += 50) { Shape s = new Shape(); s.tilt = t; s.rise = v; s.swing = -v / 2f; Box b = Warp.fit(s, new Box(0, 0, 1, 1), 4000, 3000); assertTrue(t + " " + v, Warp.fits(s, b, 4000, 3000)); assertTrue(b.w() > .15); }
@@ -191,7 +195,7 @@ public class EditTest {
     }
 
     @Test public void aBrokenCubeFileSaysWhy() {
-        for (String s : new String[] {"", "hello there", "LUT_3D_SIZE 3\n0 0 0\n", "LUT_3D_SIZE 900\n", "LUT_3D_SIZE 2\n0 0 x\n", "LUT_1D_SIZE 1\n0 0 0\n", "LUT_3D_SIZE -2\n", "LUT_1D_SIZE -9\n"}) try { Cube.read(s); fail(s); } catch (IllegalArgumentException e) { assertTrue(e.getMessage().length() > 10); }
+        for (String s : new String[] {"", "hello there", "LUT_3D_SIZE 3\n0 0 0\n", "LUT_3D_SIZE 900\n", "LUT_3D_SIZE 2\n0 0 x\n", "LUT_1D_SIZE 1\n0 0 0\n", "LUT_3D_SIZE -2\n", "LUT_1D_SIZE -9\n", "LUT_1D_SIZE 2\nLUT_1D_INPUT_RANGE -1e39 1e39\n0 0 0\n1 1 1\n"}) try { Cube.read(s); fail(s); } catch (IllegalArgumentException e) { assertTrue(e.getMessage().length() > 10); }
     }
 
     @Test public void everyLookIsItsOwnAndKeepsGreysInOrder() {
@@ -236,6 +240,10 @@ public class EditTest {
         for (Box b : new Box[] {new Box(0, 0, 1, 1), new Box(.5, .5, .502, .502), new Box(.9, .9, 1, 1)}) assertEquals(64 * 48, Cutout.mask(new Rgb(64, 48, new byte[64 * 48 * 3]), b, 64, 48).length);
     }
 
+    @Test public void pictureStripsOfOnePixelStopNothing() {
+        Random r = new Random(4); for (int[] q : new int[][] {{1, 2}, {1, 300}, {400, 1}, {2, 2}, {1, 1}}) { byte[] p = new byte[q[0] * q[1] * 3]; r.nextBytes(p); if (q[1] == 2) java.util.Arrays.fill(p, 0, 3, (byte) 230); if (q[1] == 2) java.util.Arrays.fill(p, 3, 6, (byte) 255); Rgb s = new Rgb(q[0], q[1], p); assertEquals(4, Finishes.suggest(s, List.of(new Thing("person", .9, new Box(0, .2, 1, 1)))).size()); assertEquals(64 * 48, Cutout.mask(s, new Box(0, .2, 1, 1), 64, 48).length); }
+    }
+
     @Test public void aBlemishDisappears() {
         int w = 400, h = 300; int[] clean = new int[w * h]; byte[] p = new byte[w * h * 3]; Random r = new Random(2);
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { double v = .35 + .3 * x / w + .15 * y / h + r.nextGaussian() * .01; int i = y * w + x; clean[i] = (u(v) & 255) << 16 | (u(v * .9) & 255) << 8 | u(v * .7) & 255; boolean bad = Math.hypot(x - 200, y - 150) < 7; for (int k = 0; k < 3; k++) p[i * 3 + k] = bad ? 10 : (byte) (clean[i] >> 16 - 8 * k); }
@@ -273,6 +281,12 @@ public class EditTest {
         b.position(66); b.putShort((short) 2); b.putShort((short) 0x0201).putShort((short) 4).putInt(1).putInt(200); b.putShort((short) 0x0202).putShort((short) 4).putInt(1).putInt(150); b.putInt(0);
         b.position(106); b.putShort((short) 1); b.putShort((short) 0xa001).putShort((short) 3).putInt(1).putShort((short) 0xffff).putShort((short) 0); b.putInt(0); byte[] e = b.array(); java.util.Arrays.fill(e, 206, 356, (byte) 77); e[205] = e[356] = 5;
         byte[] f = Exif.finished(e, 30, 20); for (int i = 206; i < 356; i++) assertEquals(0, f[i]); assertEquals(5, f[205]); assertEquals(5, f[356]); assertEquals(1, f[117]); assertEquals(0, f[116]); assertEquals(77, e[210]);
+    }
+
+    @Test public void thePreviewIsWipedAlsoWhenABlankPlaceIsTakenOut() {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(java.util.Arrays.copyOf(exif(false), 400)).order(java.nio.ByteOrder.LITTLE_ENDIAN); b.putInt(16 + 3 * 12, 194);
+        b.position(200); b.putShort((short) 2); b.putShort((short) 0x0201).putShort((short) 4).putInt(1).putInt(250); b.putShort((short) 0x0202).putShort((short) 4).putInt(1).putInt(100); b.putInt(0); byte[] e = b.array(); java.util.Arrays.fill(e, 256, 356, (byte) 77);
+        byte[] f = Exif.finished(e, 30, 20); assertEquals(2, f[14]); for (int i = 256; i < 356; i++) assertEquals(0, f[i]);
     }
 
     @Test public void aFileThatIsCutShortIsRefused() throws IOException { try (JpegWriter j = new JpegWriter(new ByteArrayOutputStream(), 16, 16, 90, null, 1)) { j.strip(new byte[16 * 8 * 4], 8); j.finish(); fail(); } catch (IOException e) { assertTrue(e.getMessage().contains("8 of 16")); } }

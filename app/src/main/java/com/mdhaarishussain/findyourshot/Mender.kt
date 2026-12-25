@@ -24,10 +24,10 @@ class Mender private constructor(private val pieces: List<Piece>) {
     }
 
     companion object {
-        /** @param w size of the photo that the pieces are for @param read hands over a part of that photo, which must lie inside it */
-        fun of(repairs: List<Repair>, w: Int, h: Int, read: (Rect) -> Bitmap): Mender = Mender(repairs.mapNotNull { q ->
+        /** @param all stop when a piece can't be made, instead of leaving it out @param w size of the photo that the pieces are for @param read hands over a part of that photo, which must lie inside it */
+        fun of(repairs: List<Repair>, w: Int, h: Int, all: Boolean = false, read: (Rect) -> Bitmap): Mender = Mender(repairs.mapNotNull { q ->
             val r = max(1.6f, q.r * max(w, h)); val side = ceil(r * Heal.WIDE * 2).toInt() + 7 or 1; val at = around(q.x * w, q.y * h, side); val from = around(q.fromX * w, q.fromY * h, side)
-            runCatching { Piece(at, Bitmap.createBitmap(Heal.patch(pixels(at, w, h, read), pixels(from, w, h, read), side, r), side, side, Bitmap.Config.ARGB_8888)) }.getOrNull()
+            runCatching { Piece(at, Bitmap.createBitmap(Heal.patch(pixels(at, w, h, read), pixels(from, w, h, read), side, r), side, side, Bitmap.Config.ARGB_8888)) }.let { if (all) it.getOrThrow() else it.getOrNull() }
         })
 
         private fun around(x: Float, y: Float, side: Int): Rect { val l = floor(x).toInt() - side / 2; val t = floor(y).toInt() - side / 2; return Rect(l, t, l + side, t + side) }

@@ -15,7 +15,7 @@ public final class Curve {
     public Curve copy() { Curve c = new Curve(new float[0]); for (float[] p : points) c.points.add(p.clone()); return c; }
 
     /** True when it changes nothing. */
-    public boolean flat() { for (float[] p : points) if (Math.abs(p[0] - p[1]) > 1e-4) return false; return true; }
+    public boolean flat() { if (points.isEmpty()) return true; if (points.get(0)[0] > 1e-4 || points.get(points.size() - 1)[0] < 1 - 1e-4) return false; for (float[] p : points) if (Math.abs(p[0] - p[1]) > 1e-4) return false; return true; }
 
     public float at(float x) {
         int n = points.size();

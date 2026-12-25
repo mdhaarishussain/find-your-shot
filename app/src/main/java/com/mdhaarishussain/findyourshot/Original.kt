@@ -18,7 +18,7 @@ import java.io.IOException
 import java.io.InputStream
 
 /** A photo as it was taken, read in parts, so that a very large one never has to be in memory as a whole. Everything that comes out is upright. */
-class Original private constructor(private val context: Context, val uri: Uri, private val rawW: Int, private val rawH: Int, private val turn: Int, private val mirrored: Boolean, val exif: ByteArray?, private var decoder: BitmapRegionDecoder?, private var whole: Bitmap?) : Closeable {
+class Original private constructor(private val context: Context, val uri: Uri, private val rawW: Int, private val rawH: Int, private val turn: Int, private val mirrored: Boolean, val exif: ByteArray?, private var decoder: BitmapRegionDecoder?, private var whole: Bitmap?, /** Read smaller than it is, because it is huge and can't be read in parts. */ val reduced: Boolean = false) : Closeable {
     val w = if (turn % 180 == 90) rawH else rawW
     val h = if (turn % 180 == 90) rawW else rawH
 
@@ -86,7 +86,7 @@ class Original private constructor(private val context: Context, val uri: Uri, p
             // A few kinds of file can't be read in parts. They are read whole, and smaller when they are huge.
             var s = 1; while (size.outWidth.toLong() * size.outHeight / (s * s) > 24_000_000) s *= 2
             val b = open(context, uri).use { BitmapFactory.decodeStream(it, null, plain().apply { inSampleSize = s }) } ?: throw IOException("This isn't a photo I can read")
-            return Original(context, uri, b.width, b.height, t, m, exif, null, b)
+            return Original(context, uri, b.width, b.height, t, m, exif, null, b, s > 1)
         }
     }
 }

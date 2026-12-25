@@ -139,13 +139,16 @@ def pick(name):
         if e.exists(timeout=2): e.click(); return True
         r = d(text="Colour point").info["bounds"]; y = r["top"]; w = d.info["displayWidth"]; d.swipe(w * .85, y, w * .2, y, .3); time.sleep(.6)
     return False
+def view():
+    """The photo as it stands on the screen, without the clock above it."""
+    i = d.screenshot(); return i.crop((0, int(i.height * .12), i.width, int(i.height * .55))).tobytes()
 def spots():
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", ACT); time.sleep(1); welcome(); note(example("Coffee"), "an example can be chosen"); has("Save this photo", 60); tap("Save this photo"); has("Saved to your photos", 15); tap("Finish it"); ready(); time.sleep(1)
     tap("All tools"); time.sleep(.6); note(tool("Spots"), "the spots are there"); time.sleep(2.5); shot("spots-choose"); say = texts(); note(True, f"it offers: {[t for t in say if t in ('Person', 'Cup', 'Bowl', 'Dining table', 'Chair', 'Colour point', 'Circle', 'Straight', 'Brush')]}")
     subject = next((t for t in ("Person", "Cup", "Bowl", "Dining table", "Chair", "Laptop", "Bottle") if t in say), "Circle"); pick(subject); time.sleep(3); shot("spot-reach"); note(bar("Light", .25), f"{subject}: its light can be changed"); time.sleep(1.5); shot("spot-lighter"); d(description="All spots").click(); time.sleep(.8)
     pick("Straight"); time.sleep(1.5); shot("spot-straight"); bar("Light", -.2); time.sleep(1); shot("spot-straight-dark"); d(description="All spots").click(); time.sleep(.8); shot("spots-two")
     pick("Brush"); time.sleep(.8); w = d.info["displayWidth"]; h = d.info["displayHeight"]; d.swipe_points([(w * .3, h * .3), (w * .45, h * .34), (w * .6, h * .3), (w * .7, h * .36)], .12); time.sleep(1.5); shot("spot-brush"); bar("Colour", -.4); time.sleep(1.2); shot("spot-brush-grey"); d(description="All spots").click(); time.sleep(.6)
-    note(tool("Repair"), "the repairs are there"); d.click(int(w * .5), int(h * .33)); time.sleep(1.5); shot("repair"); note(has("Another patch", 3), "a tap covers a spot"); tap("Another patch"); time.sleep(1.2); shot("repair-other"); d.swipe(int(w * .3), int(h * .36), int(w * .6), int(h * .36), .3); time.sleep(.5); note(has("Another patch", 2), "a sideways finger repairs nothing by mistake")
+    note(tool("Repair"), "the repairs are there"); d.click(int(w * .5), int(h * .33)); time.sleep(1.5); shot("repair"); note(has("Another patch", 3), "a tap covers a spot"); tap("Another patch"); time.sleep(1.2); shot("repair-other"); look = view(); d.swipe(int(w * .3), int(h * .36), int(w * .6), int(h * .36), .3); time.sleep(1); note(view() == look, "a sideways finger repairs nothing by mistake")
     before = len(saved()); d(text="Save").click(); note(has("Saved as a copy", 60) and len(saved()) == before + 1, "a copy with spots and repairs is saved"); shot("spots-saved"); tap("Done"); time.sleep(1)
 
 # 5c. what isn't saved yet: stopped by the phone, another photo arriving; and a photo that isn't a JPEG and lies on its side
@@ -155,8 +158,11 @@ def hand_over(path, kind):
     i = re.search(r"_id=(\d+), _display_name=" + re.escape(name), sh("content", "query", "--uri", "content://media/external/images/media", "--projection", "_id:_display_name")); note(bool(i), f"{name} is on the phone")
     if i: sh("am", "start", "-a", "android.intent.action.EDIT", "-t", kind, "-d", f"content://media/external/images/media/{i.group(1)}", "--grant-read-uri-permission", "-n", ACT)
     return bool(i)
-def unsaved():
+def newest(name):
+    """Fetches the copy that was saved last."""
     from PIL import Image
+    last = sorted(l.split(" Shot ")[-1] for l in saved())[-1]; subprocess.run(["adb", "pull", "/sdcard/Pictures/Find Your Shot/Shot " + last, f"{OUT}/{name}"], capture_output=True); return Image.open(f"{OUT}/{name}")
+def unsaved():
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", ACT); time.sleep(1); welcome(); example("Canal"); has("Save this photo", 60); tap("Save this photo"); has("Saved to your photos", 15); tap("Finish it"); ready(); time.sleep(1)
     tap("All tools"); time.sleep(.6); bar("Exposure", .2); tap("Crop"); time.sleep(.6); tap("Shape"); time.sleep(.6)
     for r in ("As taken", "1:1", "4:5", "3:4", "2:3"): tap(r); time.sleep(.5)
@@ -168,8 +174,7 @@ def unsaved():
         note(has("Open the other photo?", 30), "stopped once more, a photo from another app doesn't push the unsaved one away"); shot("unsaved-asks"); tap("Save it first"); time.sleep(1); end = time.time() + 60
         while time.time() < end and len(saved()) == before: time.sleep(.5)
         note(len(saved()) == before + 1, "the first one is saved"); time.sleep(2); note(ready(40) and not has("Open the other photo?", .5), "then the other one opens"); time.sleep(1.5); shot("heic")
-        d(description="Save a copy").click(); note(has("Saved as a copy", 60), "a HEIC photo can be saved"); new = sorted(l.split(" Shot ")[-1] for l in saved())[-1]; subprocess.run(["adb", "pull", "/sdcard/Pictures/Find Your Shot/Shot " + new, f"{OUT}/heic-finished.jpg"], capture_output=True)
-        i = Image.open(f"{OUT}/heic-finished.jpg"); e = i.getexif(); note(i.size == (720, 960), f"it is upright and full size {i.size}"); note(e.get(0x0132) == "2026:11:02 07:15:00" and e.get_ifd(0x8769).get(0x9003) == "2026:11:02 07:15:00", f"it keeps its date ({e.get(0x0132)})"); tap("Done"); time.sleep(1)
+        d(description="Save a copy").click(); note(has("Saved as a copy", 60), "a HEIC photo can be saved"); i = newest("heic-finished.jpg"); e = i.getexif(); note(i.size == (720, 960), f"it is upright and full size {i.size}"); note(e.get(0x0132) == "2026:11:02 07:15:00" and e.get_ifd(0x8769).get(0x9003) == "2026:11:02 07:15:00", f"it keeps its date ({e.get(0x0132)})"); tap("Done"); time.sleep(1)
 
 # 6. a full-size photo
 def big():
@@ -179,7 +184,8 @@ def big():
         t = time.time(); note(ready(60), f"{name}: open with a suggestion after {time.time() - t:.1f} s"); time.sleep(1); shot(f"big-{name[:-4]}")
         before = len(saved()); most = 0; t = time.time(); d(description="Save a copy").click(); done = False
         while time.time() - t < 150 and not done: most = max([most] + [int(x) for x in re.findall(r"TOTAL PSS:\s+(\d+)", sh("dumpsys", "meminfo", PKG))]); done = has("Saved as a copy", .2)
-        note(done and len(saved()) == before + 1, f"{name}: saved at full size in {time.time() - t:.1f} s, at most {most // 1024} MB of memory"); shot(f"big-{name[:-4]}-saved"); tap("Done"); time.sleep(1)
+        took = time.time() - t; size = newest(f"finished-{name}").size if done else (0, 0); want = {"upright-12.jpg": (3000, 4000), "wide-50.jpg": (8160, 6120)}.get(name); os.remove(f"{OUT}/finished-{name}") if done else None
+        note(done and len(saved()) == before + 1 and size == want, f"{name}: saved at full size {size} in {took:.1f} s, at most {most // 1024} MB of memory"); shot(f"big-{name[:-4]}-saved"); tap("Done"); time.sleep(1)
 
 # 7. hiding, coming back and careless tapping
 def careless():

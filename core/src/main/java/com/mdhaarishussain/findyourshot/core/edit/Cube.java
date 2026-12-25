@@ -41,7 +41,7 @@ public final class Cube {
         if (rows.size() < three * three * three + one) throw new IllegalArgumentException("This look is cut short");
         if (three == 0 && !(low[0] == 0 && high[0] == 1)) { lo = low; hi = high; }
         if (three == 0) { low = lo; high = hi; }
-        for (int k = 0; k < 3; k++) if (!(hi[k] > lo[k] && high[k] > low[k])) throw new IllegalArgumentException("This look has a range I can't use");
+        for (int k = 0; k < 3; k++) if (!(hi[k] - lo[k] > 0 && high[k] - low[k] > 0) || Float.isInfinite(hi[k] - lo[k]) || Float.isInfinite(high[k] - low[k])) throw new IllegalArgumentException("This look has a range I can't use");
         // Put on a grid from 0 to 1 that is no bigger than the graphics chip needs.
         final int n = three > 0 ? Math.min(three, 65) : 33; final float[][] t = rows.toArray(new float[0][]); final int from = three, first = one; float[] o = new float[n * n * n * 3], q = new float[4]; int i = 0;
         for (int b = 0; b < n; b++) for (int g = 0; g < n; g++) for (int r = 0; r < n; r++) {

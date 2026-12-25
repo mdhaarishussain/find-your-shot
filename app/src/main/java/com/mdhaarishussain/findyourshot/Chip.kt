@@ -66,20 +66,23 @@ class Chip(private val context: Context) {
 
     // ---- from outside ----
 
-    fun window(surface: Surface?, height: Int) = run {
+    /** @param after done once the chip has let go of the window before. While a copy is being saved that can take a while. */
+    fun window(surface: Surface?, height: Int, after: () -> Unit = {}) { if (!run { try { change(surface, height) } finally { after() } }) after() }
+    private fun change(surface: Surface?, height: Int) {
         window?.let { EGL14.eglMakeCurrent(display, nowhere, nowhere, gl); EGL14.eglDestroySurface(display, it) }; window = null; windowH = height
         if (surface != null && ready()) window = EGL14.eglCreateWindowSurface(display, config, surface, intArrayOf(EGL14.EGL_NONE), 0)?.takeIf { it != EGL14.EGL_NO_SURFACE }
         if (window != null) wish.get()?.let(::paint)
     }
 
-    /** Waits until everything asked for before has been done. Used before a surface goes away. */
-    fun settle() { runCatching { hand.submit(Runnable {}).get() } }
-
     fun photo(b: Bitmap, maps: Maps) = run {
         if (!ready()) return@run
+        mapsNow = maps
         photo.picture(b, true); mended.drop(); near.drop(); heldNear = null
-        wide.floats(maps.w, maps.h, maps.wide, false); close.floats(maps.w, maps.h, maps.close, false)
+        lay(maps)
     }
+    /** The maps of the open photo. */
+    private var mapsNow: Maps? = null
+    private fun lay(m: Maps) { wide.floats(m.w, m.h, m.wide, false); close.floats(m.w, m.h, m.close, false) }
 
     /** The same photo with its blemishes covered, or null when there are none. */
     fun mended(b: Bitmap?) = run { if (ready()) { if (b == null) mended.drop() else mended.picture(b, true); again() } }
@@ -135,15 +138,15 @@ class Chip(private val context: Context) {
         if (!ready()) throw IOException(trouble ?: "The graphics chip didn't start")
         val source = Texture(); val w = warp.outW(); val h = warp.outH()
         try {
-            source.picture(b, false); wide.floats(maps.w, maps.h, maps.wide, false); close.floats(maps.w, maps.h, maps.close, false)
+            source.picture(b, false); lay(maps)
             render(plan, warp, Box(0.0, 0.0, 1.0, 1.0), w, h, source, Box(0.0, 0.0, 1.0, 1.0), 1f, false, -1, 0f, 0f, w.toFloat(), h.toFloat())
             val o = ByteBuffer.allocateDirect(w * h * 4); glBindFramebuffer(GL_FRAMEBUFFER, done.frame); glPixelStorei(GL_PACK_ALIGNMENT, 1); glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, o); check("try"); ByteArray(w * h * 4).also { o.get(it) }
-        } finally { source.drop() }
+        } finally { source.drop(); mapsNow?.let(::lay) }
     }
 
     // ---- on the chip's own thread ----
 
-    private fun run(work: () -> Unit) { runCatching { hand.execute { try { work() } catch (e: Throwable) { Log.e(ShotModel.TAG, "chip", e) } } } }
+    private fun run(work: () -> Unit): Boolean = runCatching { hand.execute { try { work() } catch (e: Throwable) { Log.e(ShotModel.TAG, "chip", e) } } }.isSuccess
     private fun <T> call(work: () -> T): T = try { hand.submit(java.util.concurrent.Callable { work() }).get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
 
     private fun ready(): Boolean {
