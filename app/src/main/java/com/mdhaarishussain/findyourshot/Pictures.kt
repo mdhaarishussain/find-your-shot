@@ -80,7 +80,7 @@ object Pictures {
             (cr.openOutputStream(uri) ?: throw IOException("The photo could not be written")).use(fill)
             cr.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
             return uri
-        } catch (e: Exception) {
+        } catch (e: Throwable) {          // too little memory as well, or an empty photo stays behind in the gallery
             runCatching { cr.delete(uri, null, null) }
             throw e
         }

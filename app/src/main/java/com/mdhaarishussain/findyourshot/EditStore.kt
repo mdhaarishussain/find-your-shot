@@ -47,18 +47,20 @@ class EditStore(private val context: Context) {
     class Draft(val id: String, val photo: Uri, val turn: Int?, val kept: Kept?, val edit: Edit)
     private val draft = File(context.filesDir, "draft.json")
 
-    fun putDown(d: Draft) = write(draft, Json.write(Json.map("id", d.id, "photo", d.photo.toString(), "turn", d.turn, "kept", d.kept != null, "copy", d.kept?.copy?.toString(), "at", d.kept?.at, "edit", d.edit.write())))
+    // Closing one photo and putting the next one down can happen at the same moment, on two threads. So looking whose draft it is and changing it is one step.
+    fun putDown(d: Draft) = synchronized(draft) { write(draft, Json.write(Json.map("id", d.id, "photo", d.photo.toString(), "turn", d.turn, "kept", d.kept != null, "copy", d.kept?.copy?.toString(), "at", d.kept?.at, "edit", d.edit.write()))) }
+    /** Puts one down again that was taken up and not opened, unless another has taken its place. */
+    fun putBack(d: Draft) = synchronized(draft) { if (!draft.exists()) putDown(d) }
     /** Reads it and forgets it at once, so that a photo that stops the app can't do so at every start. */
     fun takeUp(): Draft? {
-        if (!draft.exists()) return null
-        val t = runCatching { draft.readText() }.getOrNull(); draft.delete()
+        val t = synchronized(draft) { if (!draft.exists()) return null; runCatching { draft.readText() }.getOrNull().also { draft.delete() } }
         return runCatching {
             val m = Json.read(t!!); val id = Json.get(m, "id") as String; val photo = Uri.parse(Json.get(m, "photo") as String); val turn = (Json.get(m, "turn") as? Double)?.toInt()
             Draft(id, photo, turn, if (Json.get(m, "kept") == true) Kept(id, photo, turn, (Json.get(m, "copy") as? String)?.let(Uri::parse), (Json.get(m, "at") as Double).toLong()) else null, Edit.read(Json.get(m, "edit") as String))
         }.getOrNull()
     }
     /** @param id only when it belongs to this finish */
-    fun dropDraft(id: String) { if (waiting() == id) draft.delete() }
+    fun dropDraft(id: String) { synchronized(draft) { if (waiting() == id) draft.delete() } }
     /** Whose folder has to stay because its finish is put down. */
     fun waiting(): String? = runCatching { Json.get(Json.read(draft.readText()), "id") as? String }.getOrNull()
 

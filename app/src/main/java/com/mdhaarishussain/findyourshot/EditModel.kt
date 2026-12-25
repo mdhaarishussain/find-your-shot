@@ -127,7 +127,7 @@ class EditModel(private val app: Application) : AndroidViewModel(app) {
     /** False until it is known whether a finish was put down. A photo from another app waits for that. */
     var awake by mutableStateOf(false); private set
     /** Goes on where [putDown] left off, when there is something. */
-    fun takeUp() { if (awake) return; viewModelScope.launch { val d = withContext(Dispatchers.IO) { runCatching { store.tidy(began, store.waiting()) }; store.takeUp() }; awake = true; if (d == null) return@launch; if (original == null && !opening) { open(ToFinish(d.photo, d.turn, kept = d.kept, draft = d)); message = "Here's the photo you were working on." } } }
+    fun takeUp() { if (awake) return; viewModelScope.launch { val d = withContext(Dispatchers.IO) { runCatching { store.tidy(began, store.waiting()) }; store.takeUp() }; awake = true; if (d == null) return@launch; if (original == null && !opening) { open(ToFinish(d.photo, d.turn, kept = d.kept, draft = d)); message = "Here's the photo you were working on." } else withContext(Dispatchers.IO) { runCatching { store.putBack(d) } } } }
 
     /** A photo that this app saved itself can always be read again. */
     private fun ours(uri: Uri) = uri.authority == android.provider.MediaStore.AUTHORITY && runCatching { app.contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.OWNER_PACKAGE_NAME), null, null, null)?.use { it.moveToFirst() && it.getString(0) == app.packageName } }.getOrNull() == true
