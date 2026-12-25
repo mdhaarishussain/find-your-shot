@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(m: ShotModel, onBack: () -> Unit) = Scaffold(topBar = { TopAppBar({ Text("Settings") }, navigationIcon = { IconButton(onBack) { Glyph(R.drawable.ic_back, "Back") } }) }) { room ->
+fun SettingsScreen(m: ShotModel, edit: EditModel, onBack: () -> Unit) = Scaffold(topBar = { TopAppBar({ Text("Settings") }, navigationIcon = { IconButton(onBack) { Glyph(R.drawable.ic_back, "Back") } }) }) { room ->
     Column(Modifier.fillMaxSize().padding(room).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         m.crash?.let { CrashCard(it, m::forgetCrash) }
         Heading("AI that looks at the scene")
@@ -63,7 +63,7 @@ fun SettingsScreen(m: ShotModel, onBack: () -> Unit) = Scaffold(topBar = { TopAp
         fun flip() { whole = !whole; m.settings.keepWhole = whole }
         ListItem({ Text("Also keep the whole picture") }, Modifier.clickable { flip() }, supportingContent = { Text("Saves the full view next to the framed photo.") }, trailingContent = { Switch(whole, { flip() }) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent))
         Heading("This phone")
-        PhoneCheck(m)
+        PhoneCheck(m, edit)
         Heading("About")
         Text("Version ${BuildConfig.VERSION_NAME}, an early version.\n\nWithout an AI connected, nothing leaves your phone. With one connected, each scan sends one small picture to that service with your key, and nothing else goes anywhere.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -95,13 +95,13 @@ private fun AiCard(m: ShotModel) = Card(colors = CardDefaults.cardColors(contain
 }
 
 @Composable
-private fun PhoneCheck(m: ShotModel) = Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+private fun PhoneCheck(m: ShotModel, edit: EditModel) = Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
     val context = LocalContext.current; val scope = rememberCoroutineScope(); var report by remember { mutableStateOf<String?>(null) }; var running by remember { mutableStateOf(false) }
     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Measures how fast the app runs here, so you can send the numbers when something is slow or broken.")
         report?.let { SelectionContainer { Text(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.shapes.small).padding(12.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton({ running = true; scope.launch { report = m.phoneCheck(); running = false } }, enabled = !running) { Text(if (running) "Checking" else "Check this phone") }
+            FilledTonalButton({ running = true; scope.launch { report = m.phoneCheck() + "\n" + edit.chipCheck(Pictures.sample(context, "meadow")); running = false } }, enabled = !running) { Text(if (running) "Checking" else "Check this phone") }
             if (report != null) TextButton({ copy(context, report!!) }) { Text("Copy") }
         }
     }

@@ -14,6 +14,7 @@ import android.provider.MediaStore
 import com.mdhaarishussain.findyourshot.core.Box
 import com.mdhaarishussain.findyourshot.core.Rgb
 import com.mdhaarishussain.findyourshot.core.Upright
+import com.mdhaarishussain.findyourshot.core.edit.Shape
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -38,6 +39,13 @@ object Pictures {
         }
     }
 
+    /** Puts the whole photo aside with the cut as numbers, so that the frame can still be moved while finishing. */
+    fun toFinish(context: Context, jpeg: ByteArray, part: Box, turn: Int, quarter: Int, crop: Rect): ToFinish {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, o); val area = if (crop.width() > 0 && crop.right <= o.outWidth && crop.bottom <= o.outHeight) crop else Rect(0, 0, o.outWidth, o.outHeight)
+        val f = java.io.File(context.cacheDir, "shot.jpg"); f.writeBytes(jpeg)
+        return ToFinish(Uri.fromFile(f), turn, Shape.of(Upright.onUpright(Upright.onChip(part, turn, area.left, area.top, area.width(), area.height()), turn, o.outWidth, o.outHeight), -quarter), own = f)
+    }
+
     /** The same from a live picture that is upright already. */
     fun cut(live: Bitmap, part: Box, quarter: Int): Bitmap {
         val x = (part.x0 * live.width).toInt().coerceIn(0, live.width - 2); val y = (part.y0 * live.height).toInt().coerceIn(0, live.height - 2)
@@ -50,12 +58,20 @@ object Pictures {
     fun save(context: Context, b: Bitmap): Uri = write(context) { b.compress(Bitmap.CompressFormat.JPEG, 95, it) }
     fun saveWhole(context: Context, jpeg: ByteArray): Uri = write(context, " whole") { it.write(jpeg) }
 
-    private fun write(context: Context, extra: String = "", fill: (java.io.OutputStream) -> Unit): Uri {
+    /** Writes a finished copy. @param over a copy that this app saved before and that may be replaced */
+    fun finished(context: Context, over: Uri?, fill: (java.io.OutputStream) -> Unit): Uri {
+        val new = write(context, " finished", false) { o -> java.io.BufferedOutputStream(o, 1 shl 17).let { fill(it); it.flush() } }
+        // The old copy goes only once the new one is safely there.
+        if (over != null) runCatching { context.contentResolver.delete(over, null, null) }
+        return new
+    }
+
+    private fun write(context: Context, extra: String = "", taken: Boolean = true, fill: (java.io.OutputStream) -> Unit): Uri {
         val now = System.currentTimeMillis(); val cr = context.contentResolver
         val v = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, "Shot " + SimpleDateFormat("yyyy-MM-dd HH.mm.ss.SSS", Locale.ROOT).format(Date(now)) + extra + ".jpg")
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.DATE_TAKEN, now)
+            if (taken) put(MediaStore.Images.Media.DATE_TAKEN, now)
             put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + FOLDER)
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
@@ -78,6 +94,9 @@ object Pictures {
     }
 
     fun sample(context: Context, name: String): Bitmap = context.assets.open("samples/$name.jpg").use { BitmapFactory.decodeStream(it) }
+
+    /** An example as a file of its own, for the parts of the app that read photos piece by piece. */
+    fun sampleFile(context: Context, name: String): java.io.File = java.io.File(context.cacheDir, "example-$name.jpg").also { f -> context.assets.open("samples/$name.jpg").use { i -> f.outputStream().use { i.copyTo(it) } } }
 
     fun rgb(b: Bitmap): Rgb {
         val s = scaled(b, 1280); val px = IntArray(s.width * s.height); s.getPixels(px, 0, s.width, 0, 0, s.width, s.height)
