@@ -66,6 +66,8 @@ jobs:
           - { name: rough, android: 33, camera: virtualscene, parts: gone careless }
           - { name: editor, android: 33, camera: emulated, parts: finish spots unsaved }
           - { name: editor-small, android: 35, camera: emulated, parts: finish spots unsaved, w: 720, h: 1280, dpi: 320 }
+          - { name: editor-new-tools, android: 35, camera: emulated, parts: reels film, w: 1080, h: 2400, dpi: 420 }
+          - { name: editor-android-10, android: 29, camera: emulated, parts: film reels, w: 720, h: 1280, dpi: 320 }
           - { name: editor-large-photos, android: 33, camera: emulated, parts: big, w: 1080, h: 2400, dpi: 420 }
     steps:
       - uses: actions/checkout@v4

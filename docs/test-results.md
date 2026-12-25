@@ -84,7 +84,7 @@ In 28 simulated turns of a camera, the frame held its place in 27.
 
 ## Does the app work?
 
-Every change runs on eight virtual phones with Android 13 and 15 before it counts. A script uses the app
+Every change runs on ten virtual phones with Android 10, 13 and 15 before it counts. A script uses the app
 like a person: it opens it, scans, follows the words until the app says "That's it", takes the
 photo, looks away and comes back, opens the settings, and then taps around at random 1,200 times.
 It also finishes photos: it opens, changes, compares, saves and opens them again, on a small screen

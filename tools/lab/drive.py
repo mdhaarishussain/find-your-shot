@@ -193,8 +193,8 @@ def patient():
     d.press("home"); time.sleep(2); sh("am", "start", "-n", ACT); time.sleep(3); print("     the screen stood still and was opened again"); return ready(60)
 def reels():
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", ACT); time.sleep(2)
-    for name in ("cat", "bulbs"):
-        if not hand_over(f"tools/lab/{name}.jpg", "image/jpeg"): continue
+    for name, own in (("cat", "canal"), ("bulbs", "coffee")):                      # our own test photos when they are here, or else the app's
+        if not hand_over(next(p for p in (f"tools/lab/{name}.jpg", f"app/src/main/assets/samples/{own}.jpg") if os.path.exists(p)), "image/jpeg"): continue
         if has("Open the other photo?", 2): tap("Don't save it")
         ok = patient()
         note(ok, f"{name}: open with a suggestion"); time.sleep(1); shot(f"{name}-first"); seen = []
@@ -228,7 +228,7 @@ def film():
     if light: d(description="Brightness").click(); time.sleep(.8); was = view(); bar("Brightness", -.4); time.sleep(1.5); shot("film-light"); note(view() != was, "and the picture gets darker")
     before = len(saved()); d(description="Take the photo").click(); note(has("Saved to your photos", 25), "a photo is taken"); time.sleep(1); shot("film-taken"); note(has("in the look Silver", 3) and len(saved()) == before + 2, "it is saved twice, as it was and in the look")
     c = grey(newest("film.jpg")); note(c < 6, f"the copy is in the look (colour {c:.0f})"); tap("Finish it"); note(patient(), "and it can be finished"); time.sleep(1); shot("film-finish"); note(grey(middle()) < 6, "with the look still on")
-    tap("All tools"); time.sleep(.6); tool("Looks"); time.sleep(1.5); d.swipe(d.info["displayWidth"] * .2, d(text="Looks")[-1].info["bounds"]["top"] - 150, d.info["displayWidth"] * .9, d(text="Looks")[-1].info["bounds"]["top"] - 150, .2); time.sleep(1); d(description="Look: None").click(); time.sleep(1.5); tool("Finish"); time.sleep(.6); tap("Another idea"); time.sleep(2); note(grey(middle()) > 8, "a look that was taken off stays off with another idea")
+    tap("All tools"); time.sleep(.6); tool("Looks"); time.sleep(1.5); d.swipe(d.info["displayWidth"] * .2, d(text="Looks")[-1].info["bounds"]["top"] - 150, d.info["displayWidth"] * .9, d(text="Looks")[-1].info["bounds"]["top"] - 150, .2); time.sleep(1); d(description="Look: None").click(); time.sleep(1.5); d.press("back"); time.sleep(.8); d(text="Another idea").click(timeout=8); time.sleep(2); shot("film-look-off"); note(any(t in IDEAS for t in texts()) and grey(middle()) > 8, "a look that was taken off stays off with another idea")
     d.press("back"); time.sleep(.6); tap("Leave without saving", 2); time.sleep(1); tap("Take another", 3); time.sleep(1)
     if light: d(description="Brightness").click(); time.sleep(.8); note(any(t.startswith("\u2212") for t in texts()), "the brightness stays for the next photo"); shot("film-light-again"); bar("Brightness", .4); time.sleep(.5)
     d(descriptionStartsWith="Look:").click(); time.sleep(.6)
