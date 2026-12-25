@@ -1,10 +1,12 @@
 """Draws the README's pictures into docs/assets/readme.
 
-    python tools/pictures/draw.py SCENES ROBOTO.ttf FILM
+    python tools/pictures/draw.py SCENES ROBOTO.ttf FILM SCREENS
 
 SCENES is a folder with the free photos named in docs/photos.md and, next to each, what the app's own finder said about it: a .json
 file from Picks.java, which runs the app's code. Nothing here chooses a frame. FILM is a folder with the frames of a recording of the app, 0001.png and so on,
-12 a second, and steps.txt: the numbers of the frames where the second and the third step begin. Roboto, the app's typeface, is
+12 a second, and steps.txt: the numbers of the frames where the second and the third step begin. For the editor, SCENES also holds
+NAME-finished.png, the copy the app's own code makes of NAME.png, and lines.json, the lines of Guides.java for a frame of 3 to 2.
+SCREENS is the folder of pictures that tools/lab/drive.py takes of the app while it tries the editor. Roboto, the app's typeface, is
 under the SIL Open Font License. The colours, the dimming and the corners are those of the app (Look.kt and FrameLayer.kt).
 """
 import json, sys
@@ -155,12 +157,86 @@ def finder_views():
         im = Image.open(FILM / f"{frame:04d}.png").convert("RGB"); save(rounded(im.crop((0, 142, 720, 1102)), 44), f"view-{n}.webp", 84)
 
 
+def finished(names):
+    """A photo as it was on the left, and as the app finished it on the right."""
+    for n in names:
+        a, b = (Image.open(SCENES / f"{n}{k}.png").convert("RGB") for k in ("", "-finished")); w, h = 1000, round(1000 * a.height / a.width); a, b = a.resize((w, h), Image.LANCZOS), b.resize((w, h), Image.LANCZOS)
+        a.paste(b.crop((w // 2, 0, w, h)), (w // 2, 0)); o = a.convert("RGBA")
+        def marks(d):
+            d.line((w * S // 2, 0, w * S // 2, h * S), fill=AMBER, width=5 * S)
+            for x, t, on in ((26, "Before", False), (w // 2 + 26, "After", True)):
+                f = font(30 * S, 600); l = f.getlength(t) / S; d.rounded_rectangle([v * S for v in (x, h - 80, x + l + 40, h - 26)], 27 * S, fill=AMBER if on else (17, 18, 15, 215)); d.text(((x + 20) * S, (h - 52) * S), t, font=f, fill=INK if on else WHITE, anchor="lm")
+        o.alpha_composite(layer(o.size, marks)); save(rounded(o, 26), f"finish-{n}.webp", 84)
+
+
+def guides():
+    """Four of the app's lines, each over a part of a photo that follows them. The part is x, y and width, from 0 to 1."""
+    said = json.loads((SCENES / "lines.json").read_text()); w, h, g = 848, 565, 24; o = Image.new("RGBA", (w * 2 + g, h * 2 + g), (0, 0, 0, 0))
+    for i, (n, kind, name, x, y, part) in enumerate((("fisherman", "THIRDS0", "Thirds", 0, 0, 1), ("beach", "GOLDEN0", "Golden ratio", .055, .15, .85), ("blossom", "SPIRAL2", "Golden spiral", .074, .256, .74), ("propeller", "DIAGONALS0", "Diagonals", .03, 0, .97))):
+        im = Image.open(SCENES / f"{n}.png").convert("RGB"); W, H = im.size; x0, y0, x1 = x * W, y * H, (x + part) * W; im = im.resize((w, h), Image.LANCZOS, box=(x0, y0, x1, min(H, y0 + (x1 - x0) / 1.5))).convert("RGBA")
+        def draw(d, dark):
+            for l in said[kind]: d.line([(l[q] * w * S, l[q + 1] * h * S) for q in range(0, len(l), 2)], fill=(0, 0, 0, 90) if dark else (255, 255, 255, 215), width=(6 if dark else 3) * S, joint="curve")
+        def label(d):
+            f = font(27 * S, 600); r = f.getlength(name) / S; d.rounded_rectangle([v * S for v in (22, h - 72, 22 + r + 38, h - 22)], 25 * S, fill=(17, 18, 15, 215)); d.text((41 * S, (h - 46) * S), name, font=f, fill=WHITE, anchor="lm")
+        im.alpha_composite(layer((w, h), lambda d: draw(d, True))); im.alpha_composite(layer((w, h), lambda d: draw(d, False))); im.alpha_composite(layer((w, h), label)); o.alpha_composite(rounded(im, 24), ((i % 2) * (w + g), (i // 2) * (h + g)))
+    save(o, "lines.webp", 84)
+
+
+def screen(name): return Image.open(next(SCREENS.glob(f"[0-9][0-9]-{name}.png"))).convert("RGB")
+
+
+def editor():
+    """Real screens of the editor one after the other, beside three steps."""
+    steps = [("See its idea", "and why it suits the photo"), ("Change what you like", "every tool is one tap away"), ("Save a copy", "your photo stays as it was")]
+    shown = [(0, "finish", 2100), (0, "finish-another", 1500), (1, "tools-exposure", 1500), (1, "colour-one", 1300), (1, "colour-wheel", 1300), (1, "crop-spiral", 1600), (1, "spot-lighter", 1500), (2, "finish-saved", 2400)]
+    for name, w, h, ph, pos in (("editor.webp", 1290, 900, 824, (836, 27)), ("editor-phone.webp", 760, 1330, 1000, None)):
+        base = Image.open(SCENES / "backdrop.png").convert("RGB"); k = max(w / base.width, h / base.height); base = base.resize((round(base.width * k) + 1, round(base.height * k) + 1), Image.LANCZOS).crop((0, 0, w, h)); base = Image.blend(base, Image.new("RGB", (w, h), NIGHT), .78).convert("RGBA"); still = []
+        for on, n, _ in shown:
+            o = base.copy()
+            def text(d):
+                for j, (a, b) in enumerate(steps):
+                    if pos: x, y, r, t1, t2 = 88, 236 + j * 172, 32, 50, 31
+                    elif j != on: continue
+                    else: x, y, r, t1, t2 = 60, 92, 38, 58, 38
+                    lit = j == on; c = AMBER if lit else "#5d5c53"
+                    d.ellipse([v * S for v in (x, y - r, x + 2 * r, y + r)], fill=c if lit else None, outline=c, width=3 * S); words(d, (x + r) * S, (y + 1) * S, str(j + 1), r * 1.05 * S, 700, INK if lit else "#8b8a80", "mm")
+                    words(d, (x + 2 * r + 28) * S, (y + 4) * S, a, t1 * S, 650, WHITE if lit else "#8b8a80", tight=-.01); words(d, (x + 2 * r + 28) * S, (y + t2 + 18) * S, b, t2 * S, 400, "#cfcdc2" if lit else "#6d6c62")
+            o.alpha_composite(layer((w, h), text)); p = phone(screen(n), ph); o.alpha_composite(p, pos or ((w - p.width) // 2, 230)); still.append(rounded(o, 34))
+        out, ms = [], []
+        for i, (_, _, hold) in enumerate(shown):
+            out.append(still[i]); ms.append(hold)
+            if i + 1 < len(still):
+                for q in (.25, .5, .75): out.append(Image.blend(still[i], still[i + 1], q)); ms.append(70)
+        out[0].save(OUT / name, save_all=True, append_images=out[1:], duration=ms, loop=0, quality=74, method=6, kmin=3, kmax=4); print(name, out[0].size, len(out), (OUT / name).stat().st_size // 1024, "KB")
+
+
+def editor_views():
+    """Three tools close up, as they are on the screen."""
+    for n, s in (("colour", "colour-wheel"), ("crop", "crop-spiral"), ("spot", "spot-straight-dark")): save(rounded(screen(s).crop((0, 46, 720, 1600)), 44), f"edit-{n}.webp", 84)
+
+
+def icons():
+    """The app's own icons for its tools, in amber on a dark tile, so that they can be seen on a light and on a dark page."""
+    from xml.etree import ElementTree
+    (OUT / "tools").mkdir(exist_ok=True); A = "{http://schemas.android.com/apk/res/android}"
+    for n in ("finish", "crop", "light", "colour", "look", "spot", "repair", "detail"):
+        o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="-6 -6 36 36"><rect x="-6" y="-6" width="36" height="36" rx="9" fill="{CARD}"/>']
+        for q in ElementTree.parse(OUT.parents[2] / f"app/src/main/res/drawable/ic_{n}.xml").getroot().iter("path"):
+            fill, line = q.get(A + "fillColor"), q.get(A + "strokeColor"); o.append(f'<path d="{q.get(A + "pathData")}" fill="{AMBER if fill else "none"}"' + (f' stroke="{AMBER}" stroke-width="{q.get(A + "strokeWidth")}" stroke-linecap="round" stroke-linejoin="round"' if line else "") + "/>")
+        (OUT / "tools" / f"{n}.svg").write_text("".join(o) + "</svg>\n")
+
+
 if __name__ == "__main__":
-    SCENES, ROBOTO, FILM = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]); OUT.mkdir(parents=True, exist_ok=True); todo = sys.argv[4:] or ["banner", "picks", "kept", "sieve", "film", "views"]
+    SCENES, ROBOTO, FILM, SCREENS = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4]); OUT.mkdir(parents=True, exist_ok=True); todo = sys.argv[5:] or ["banner", "picks", "kept", "sieve", "film", "views", "finished", "guides", "editor", "tools", "icons"]
     if "banner" in todo: banner()
     if "picks" in todo: picks(["fisherman", "gull", "peak", "forest", "grass", "beach", "koala", "bottle", "window"])
     if "kept" in todo: kept("boats")
     if "sieve" in todo: sieve("waterfall")
     if "views" in todo: finder_views()
     if "film" in todo: film()
+    if "finished" in todo: finished(["road", "coast", "pool", "propeller"])
+    if "guides" in todo: guides()
+    if "editor" in todo: editor()
+    if "tools" in todo: editor_views()
+    if "icons" in todo: icons()
     if "shared" in todo: shared()

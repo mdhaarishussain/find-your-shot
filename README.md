@@ -8,7 +8,7 @@
 <h1 align="center">Find Your Shot</h1>
 
 <p align="center">
-  <strong>The free, open-source camera for Android that shows you where the photo is.</strong>
+  <strong>The free, open-source camera for Android that shows you where the photo is.<br>Then it helps you finish it.</strong>
 </p>
 
 <p align="center">
@@ -23,6 +23,7 @@
 <p align="center">
   <a href="https://github.com/mdhaarishussain/find-your-shot/releases/latest"><strong>Download</strong></a> &nbsp;·&nbsp;
   <a href="docs/how-it-picks.md"><strong>How it picks</strong></a> &nbsp;·&nbsp;
+  <a href="docs/how-it-edits.md"><strong>How it edits</strong></a> &nbsp;·&nbsp;
   <a href="docs/privacy.md"><strong>Privacy</strong></a> &nbsp;·&nbsp;
   <a href="https://github.com/mdhaarishussain/find-your-shot/issues/new/choose"><strong>Report a wrong pick</strong></a>
 </p>
@@ -31,6 +32,19 @@ You look at a scene and you can tell there's a picture in it, but not quite wher
 feeling is why this app exists. Point your phone at the whole scene and tap once. A frame
 appears around the best photo in it and stays pinned there while you turn and zoom. When it
 fits, the phone buzzes and you take it.
+
+Then comes the other half. The app looks at the photo you took, suggests a finish that suits it
+and says why. Light, colour, crop, looks and a brush are one tap behind that, and your photo
+itself is never changed.
+
+<p align="center">
+  <a href="#find-it-with-the-camera">Find it</a> &nbsp;·&nbsp;
+  <a href="#finish-it">Finish it</a> &nbsp;·&nbsp;
+  <a href="#every-tool-it-has">Every tool</a> &nbsp;·&nbsp;
+  <a href="#lines-that-help">Golden ratio and other lines</a> &nbsp;·&nbsp;
+  <a href="#when-it-gets-it-wrong">When it gets it wrong</a> &nbsp;·&nbsp;
+  <a href="#keep-it-private">Privacy</a>
+</p>
 
 ## Try it in a minute
 
@@ -77,6 +91,91 @@ photo it keeps. It said: "Zoom in on the boat. It sits in the middle and fills t
 </p>
 
 **Limit:** it can only cut, not add. A small frame out of a small photo stays small.
+
+## Finish it
+
+Tap **Finish it** under a photo you just took, or open any photo you have. The app measures it the
+way a careful person would look at it: is it dark, flat, hazy or tinted, and who is in it? It
+corrects only what is off, and tells you what that was.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/assets/readme/editor-phone.webp">
+    <img src="docs/assets/readme/editor.webp" width="860" alt="The editor in use, beside three steps. See its idea, and why it suits the photo: a golden tree in a meadow, with the words More depth. Change what you like, every tool is one tap away: exposure, single colours, a colour wheel, a crop with a golden spiral, and a cup made lighter with the brush. Save a copy, your photo stays as it was.">
+  </picture>
+</p>
+
+<p align="center"><sub>Real screens of the app on a virtual phone, one after the other.</sub></p>
+
+Four photos, each finished by the app's own code. In quotes is what the app says.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/finish-road.webp" alt="A forest road. Left half as it was, dark. Right half finished: the sunbeams and the green leaves stand out."><br>
+      <b>"Let in some light"</b><br>"The whole photo came out a little dark."
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/finish-coast.webp" alt="A coast seen through clouds. Left half as it was, pale and grey. Right half finished: the clouds have shape and the sea is deeper."><br>
+      <b>"More depth"</b><br>"Dark and light lie close together here. This moves them apart."
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/finish-pool.webp" alt="A pool in a green valley. Left half as it was. Right half finished: the hills are a fuller green."><br>
+      <b>"Wake the colours"</b><br>"The colours look a little pale."
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/finish-propeller.webp" alt="The propeller of an old aeroplane. Left half as it was, in colour. Right half in black and white."><br>
+      <b>"Black and white"</b>, from <b>Another idea</b><br>"The light and the shapes are strong enough without colour."
+    </td>
+  </tr>
+</table>
+
+- **Too much of it?** One slider, **How much**, takes the finish back a little or all the way.
+- **Another mood?** Tap **Another idea**: lower sun, softer light, fuller colours, a darker sky,
+  cooler shadows, or black and white. It offers only what suits the scene.
+- **Changed your mind later?** Your photo is still there, and the last 60 finishes can be opened
+  and changed again.
+
+**Limit:** red faces, snow and white skies sometimes look better untouched. Rest a finger on the
+photo to see it as it was, and keep the one you like.
+
+## Every tool it has
+
+<p align="center">
+  <img src="docs/assets/readme/edit-colour.webp" width="32%" alt="The tool Colour. Under the photo is a colour wheel for the dark, middle and light parts.">
+  <img src="docs/assets/readme/edit-crop.webp" width="32%" alt="The tool Crop. The photo is a little tilted, and a golden spiral lies over the part that is kept.">
+  <img src="docs/assets/readme/edit-spot.webp" width="32%" alt="The tool Spots. A straight blend makes the lower part of a photo of a cup darker.">
+</p>
+
+| | Tool | What it can do |
+| :---: | --- | --- |
+| <img src="docs/assets/readme/tools/finish.svg" width="32" alt=""> | **Finish** | The app's own ideas, with one slider for how much |
+| <img src="docs/assets/readme/tools/crop.svg" width="32" alt=""> | **Crop** | Cut, turn, mirror, straighten and make walls upright, or let the finder choose the cut |
+| <img src="docs/assets/readme/tools/light.svg" width="32" alt=""> | **Light** | Exposure, contrast, highlights, shadows, whites and blacks, and a curve for all light or for red, green and blue |
+| <img src="docs/assets/readme/tools/colour.svg" width="32" alt=""> | **Colour** | Warmth, tint and strength, eight single colours, and colour wheels for the dark, middle and light parts |
+| <img src="docs/assets/readme/tools/look.svg" width="32" alt=""> | **Looks** | Twelve looks made for this app, and any `.cube` file you have |
+| <img src="docs/assets/readme/tools/spot.svg" width="32" alt=""> | **Spots** | One part by itself: a person or thing it found, one colour, a circle, a straight blend or a brush |
+| <img src="docs/assets/readme/tools/repair.svg" width="32" alt=""> | **Repair** | Covers a speck or a bit of litter with picture from close by. Nothing is made up |
+| <img src="docs/assets/readme/tools/detail.svg" width="32" alt=""> | **Detail** | Clarity, texture, haze, sharpening, noise, corners and film grain |
+
+A copy is saved at full size, up to 50 million pixels in our tests. [How it edits](docs/how-it-edits.md)
+explains the colour work.
+
+**Limit:** RAW files and HDR photos are opened as ordinary ones, and Repair can't take a person or a
+power line out of a photo.
+
+## Lines that help
+
+Thirds, the golden ratio, the golden spiral, diagonals or just the middle. Switch them on in the
+camera while you look for the shot, or in **Crop** afterwards.
+
+<p align="center">
+  <img src="docs/assets/readme/lines.webp" width="860" alt="Four photos with the app's lines over them. Thirds: a fisherman stands on the left line, the sun on the right one. Golden ratio: the horizon lies on the upper line. Golden spiral: it winds into the middle of a white rose. Diagonals: a propeller lies along one of them.">
+</p>
+
+A line is a help, not a rule. Tap **Golden spiral** again to turn it into another corner.
 
 ## What it picks, and why
 
@@ -173,6 +272,7 @@ Add your own key for Claude or Gemini in **Settings**, and each scan asks it ins
 
 Without a key, nothing leaves your phone. The app has no ads, no tracking and no sign-in.
 
+- **Editing** happens on the phone alone, with or without a key.
 - **With a key,** each scan sends one small copy of the picture, about 900 pixels on its
   longer side, straight to Anthropic or Google. There is no server in between.
 - **Your key** is kept encrypted on the phone. There is none in the app or in this repository.
@@ -190,6 +290,10 @@ tier, Google may use it to improve its products. See [Privacy](docs/privacy.md).
 | **Other ideas** | Offers further frames that are clearly different from the first |
 | **Honest answers** | Says so when nothing in the scene stands out, and still shows its best try |
 | **The saved photo** | Goes into your gallery, in the folder Find Your Shot. The whole picture too, if you ask for it |
+| **The finish** | Suggests light and colour that suit the photo, says why, and works without internet |
+| **The tools** | Light, curves, colour, looks, crop, one part by itself, small repairs and detail |
+| **The lines** | Thirds, golden ratio, golden spiral, diagonals and middle, in the camera and in the crop |
+| **Other apps** | Takes a photo that another app shares or sends for editing |
 
 <details>
 <summary><strong>How well does it pick?</strong></summary>
@@ -208,11 +312,31 @@ a score. The details are in [Test results](docs/test-results.md).
 
 </details>
 
+<details>
+<summary><strong>How well does it finish?</strong></summary>
+
+<br>
+
+Two AI judges saw 160 photos that the app had not been tuned on, each once untouched and once with
+the app's first finish, without knowing which was which:
+
+| What the two judges kept | Photos |
+| --- | --- |
+| Both kept the finish | 117 of 160, about 7 in 10 |
+| Both kept the untouched photo | 19 of 160, about 1 in 8 |
+| They disagreed, or saw no difference | 24 of 160 |
+
+The judges were not people, and a few rules were made more careful after the test. The details are
+in [Test results](docs/test-results.md).
+
+</details>
+
 ## Is it the right tool?
 
 - **Yes** if you want to learn to see the picture in a scene, or want a second opinion before you press the shutter.
+- **Yes** if you want one free app from the first look to the finished photo, without an account.
 - **Your phone's own camera** suits you better if you already know what you want to frame. Its grid lines are enough.
-- **A photo editor** suits colour, light and fine retouching. This app only cuts.
+- **Lightroom or Snapseed** suits you better if you work with RAW files or take large things out of a photo.
 - **On an iPhone?** This one is for Android only. [Framed](https://shootframed.com/) has a similar idea there.
 
 ## Contributing

@@ -1,7 +1,8 @@
 # Photos
 
 Every photo on the front page is free for any use, under CC0. The frames in them were chosen by the
-app's own finder, with the models it has on the phone.
+app's own finder, with the models it has on the phone. The finished halves were made by the app's own
+code, and the lines are the ones it draws.
 
 | Picture | Photo by | Published on | File in Ubuntu's packages |
 | --- | --- | --- | --- |
@@ -16,7 +17,13 @@ app's own finder, with the models it has on the phone.
 | Koala | Jordan Whitt | Unsplash | `sleeping_beauty_by_jordan-whitt.jpg` |
 | Bottle | Atlantios | Pixabay | `message-in-a-bottle-3437294cosmic.jpg` |
 | Window | Stefan Serena | Magdeleine | `window_in_window_by_stefan_serena.jpg` |
-| Meadow, in the film | Poly Haven | Poly Haven | not from there: a view from the panorama "Spruit Sunrise" |
+| Forest road | Monika Murren | Magdeleine | `forest_road_by_monika_murren.jpg` |
+| Sea coast | Pasquale Vitiello | Magdeleine | `sea_coast_by_pasquale_vitiello.jpg` |
+| Pool in the valley | Brodie Vissers | Magdeleine | `outdoor-mineral-pool_by_brodie_vissers.jpg` |
+| Propeller | Travis Soule | StockSnap | `old_airplane_by_travis_soule.jpg` |
+| Rose | Monika Murren | Magdeleine | `blossom_by_monika_murren.jpg` |
+| Cup, in the editor's screens | Rachel Michetti | scikit-image | not from there: one of the app's own examples |
+| Meadow, in the film and the editor's screens | Poly Haven | Poly Haven | not from there: a view from the panorama "Spruit Sunrise" |
 
 The files come from the `budgie-wallpapers` packages of Ubuntu 24.04, whose licence file lists each of
 them as CC0. The Unsplash ones came with Ubuntu Budgie in 2016 and the Pixabay ones in 2018, before
